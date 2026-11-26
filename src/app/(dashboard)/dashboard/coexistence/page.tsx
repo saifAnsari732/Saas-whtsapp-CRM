@@ -549,17 +549,64 @@ export default function CoexistenceSetupPage() {
 
   const activeChatId = activeLiveChat?.id;
   useEffect(() => {
-    if (activeChatId) {
-      setFetchingLiveMessages(true);
-      fetchLiveMessages(activeChatId).finally(() => setFetchingLiveMessages(false));
+    if (!activeChatId) return;
 
-      const interval = setInterval(() => {
-        if (typeof document !== "undefined" && document.visibilityState === "visible") {
-          fetchLiveMessages(activeChatId);
-        }
-      }, 1500);
-      return () => clearInterval(interval);
-    }
+    setFetchingLiveMessages(true);
+    fetchLiveMessages(activeChatId).finally(() => setFetchingLiveMessages(false));
+
+    // Connect to ultra-fast Real-time Server-Sent Events stream for instant WhatsApp updates
+    let eventSource: EventSource | null = null;
+    try {
+      eventSource = new EventSource(`/api/whatsapp/coexistence/stream?jid=${encodeURIComponent(activeChatId)}`);
+      
+      eventSource.addEventListener('message', (e) => {
+        try {
+          const payload = JSON.parse(e.data);
+          if (payload?.message) {
+            setActiveLiveMessages((prev) => {
+              if (prev.some((m) => m?.key?.id === payload.message?.key?.id)) {
+                return prev;
+              }
+              return [...prev, payload.message];
+            });
+            // Update chat list summary in real time
+            if (payload.chatSummary) {
+              setRawChats((prev) => {
+                const updated = prev.map((c) => {
+                  if (c.id === payload.jid || c.id === activeChatId) {
+                    return {
+                      ...c,
+                      lastMessage: payload.chatSummary.lastMessage,
+                      conversationTimestamp: payload.chatSummary.conversationTimestamp,
+                    };
+                  }
+                  return c;
+                });
+                return updated.sort((a, b) => (b.conversationTimestamp || 0) - (a.conversationTimestamp || 0));
+              });
+            }
+          }
+        } catch {}
+      });
+
+      eventSource.onerror = () => {
+        // SSE auto-reconnects natively; fall back quietly
+      };
+    } catch {}
+
+    // Resilient background interval fallback (slowed down from 1.5s to 8s since SSE gives instant zero-latency updates)
+    const interval = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        fetchLiveMessages(activeChatId);
+      }
+    }, 8000);
+
+    return () => {
+      if (eventSource) {
+        eventSource.close();
+      }
+      clearInterval(interval);
+    };
   }, [activeChatId, fetchLiveMessages]);
 
   // Periodic silent background chat refresh to keep conversation ordering & last message up to date

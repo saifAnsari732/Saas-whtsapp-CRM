@@ -14,18 +14,15 @@ import {
   THEME_IDS,
 } from "@/lib/themes";
 
-const inter = Inter({
+const inter = {
   variable: "--font-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
+  className: "font-sans",
+};
 
-const plusJakarta = Plus_Jakarta_Sans({
+const plusJakarta = {
   variable: "--font-heading",
-  subsets: ["latin"],
-  display: "swap",
-  weight: ["400", "500", "600", "700", "800"],
-});
+  className: "font-heading",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://chatflyr.kisandigital.org"),

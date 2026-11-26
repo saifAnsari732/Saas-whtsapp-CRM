@@ -2,6 +2,7 @@ import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, jidNor
 import { Boom } from '@hapi/boom';
 import pino from 'pino';
 import fs from 'fs';
+import { emitCoexistenceMessage } from './coexistence-bus';
 
 export function extractCleanMessageText(msg: any): string {
   if (!msg?.message) return '';
@@ -437,6 +438,22 @@ export async function connectToWhatsApp(userId: string) {
               };
             }
           }
+
+          // Emit instant real-time event to SSE listeners
+          try {
+            emitCoexistenceMessage({
+              userId,
+              jid,
+              message: msg,
+              chatSummary: {
+                id: jid,
+                name: pushName || jid.split('@')[0],
+                lastMessage: msgText,
+                conversationTimestamp: ts,
+                type: isGroup ? 'group' : 'direct',
+              },
+            });
+          } catch {}
 
           // Debounced disk flush
           try {
