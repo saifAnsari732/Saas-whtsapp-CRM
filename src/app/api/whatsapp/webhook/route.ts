@@ -478,6 +478,34 @@ async function handleFirestoreStatusUpdate(status: {
         }
         return;
       }
+
+      // 1b. Direct 1:1 / External API sent message lookup
+      if (lookupData.conversation_id && lookupData.account_id) {
+        const { account_id, conversation_id, message_doc_id } = lookupData;
+        if (message_doc_id) {
+          await fDb
+            .collection('accounts')
+            .doc(account_id)
+            .collection('conversations')
+            .doc(conversation_id)
+            .collection('messages')
+            .doc(message_doc_id)
+            .set(cleanForFirestore({ status: status.status, updated_at: tsIso }), { merge: true })
+            .catch(() => {});
+        }
+        await dispatchWebhookEvent(
+          supabaseAdmin(),
+          account_id,
+          'message.status_updated',
+          {
+            whatsapp_message_id: status.id,
+            conversation_id,
+            status: status.status,
+            recipient_phone: status.recipient_id,
+          }
+        );
+        return;
+      }
     }
 
     // Fallback: If not in lookup, check top-level broadcast_recipients

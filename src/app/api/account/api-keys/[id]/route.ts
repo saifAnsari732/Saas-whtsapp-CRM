@@ -1,19 +1,9 @@
 // ============================================================
-// DELETE /api/account/api-keys/[id] — revoke a key.
-//
-// Soft revoke: sets `revoked_at` rather than deleting the row, so
-// the key's name/prefix stay visible in the roster as an audit
-// trail ("this key existed and was turned off") and so the auth
-// path's liveness check (`findActiveKeyByHash` filters revoked
-// rows) starts rejecting it immediately. Admin+, enforced here and
-// by the `api_keys_update` RLS policy.
-//
-// Revocation is effective on the next request: once `revoked_at` is
-// set, `findActiveKeyByHash` returns null and the key 401s.
+// DELETE /api/account/api-keys/[id] — revoke an API key in Firestore.
 // ============================================================
 
 import { NextResponse } from 'next/server';
-
+import { getAdminDb } from '@/lib/firebase/admin';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import {
   checkRateLimit,
@@ -35,34 +25,43 @@ export async function DELETE(
     if (!limit.success) return rateLimitResponse(limit);
 
     const { id } = await params;
+    const db = getAdminDb();
 
-    // Scope the update by account_id as well as id so an admin can
-    // never revoke another account's key by guessing a UUID. (RLS
-    // already enforces this; the explicit filter is belt-and-braces
-    // and makes the "0 rows updated → 404" path precise.)
-    const { data, error } = await ctx.supabase
-      .from('api_keys')
-      .update({ revoked_at: new Date().toISOString() })
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .is('revoked_at', null)
-      .select('id')
-      .maybeSingle();
+    const keyRef = db.collection('api_keys').doc(id);
+    const keyDoc = await keyRef.get();
 
-    if (error) {
-      console.error('[DELETE /api/account/api-keys/[id]] error:', error);
-      return NextResponse.json(
-        { error: 'Failed to revoke API key' },
-        { status: 500 }
-      );
-    }
-    if (!data) {
-      // Either no such key in this account, or it was already revoked.
+    if (!keyDoc.exists) {
       return NextResponse.json(
         { error: 'API key not found or already revoked' },
         { status: 404 }
       );
     }
+
+    const data = keyDoc.data();
+    const keyAccountId = data?.account_id || data?.accountId;
+
+    // Enforce strict tenant isolation: never revoke another account's key
+    if (keyAccountId !== ctx.accountId) {
+      return NextResponse.json(
+        { error: 'API key not found or already revoked' },
+        { status: 404 }
+      );
+    }
+
+    if (data?.revoked_at) {
+      return NextResponse.json(
+        { error: 'API key not found or already revoked' },
+        { status: 404 }
+      );
+    }
+
+    const nowIso = new Date().toISOString();
+    const batch = db.batch();
+    batch.set(keyRef, { revoked_at: nowIso }, { merge: true });
+    if (data?.key_hash) {
+      batch.delete(db.collection('api_key_hashes').doc(data.key_hash));
+    }
+    await batch.commit();
 
     return NextResponse.json({ success: true });
   } catch (err) {

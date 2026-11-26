@@ -1,20 +1,16 @@
 // ============================================================
-// GET /api/v1/conversations/{id}/messages — list a conversation's
-// messages (scope: messages:read), newest first, keyset-paginated.
-//
-// The conversation is verified to belong to the key's account before
-// any message is returned — a foreign or unknown id → 404.
+// GET /api/v1/conversations/{id}/messages — list messages
+// Backed by Firebase Firestore
 // ============================================================
 
+import { getAdminDb } from '@/lib/firebase/admin';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
-import {
-  parseListParams,
-  keysetFilter,
-  buildPage,
-} from '@/lib/api/v1/pagination';
+import { parseListParams, buildPage } from '@/lib/api/v1/pagination';
 import { serializeMessage } from '@/lib/api/v1/conversations';
 import type { Message } from '@/types';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -23,38 +19,40 @@ export async function GET(
   try {
     const ctx = await requireApiKey(request, 'messages:read');
     const { id } = await params;
-    const { limit, cursor } = parseListParams(request);
+    const { limit } = parseListParams(request);
 
-    // Gate on account ownership of the conversation first.
-    const { data: conv } = await ctx.supabase
-      .from('conversations')
-      .select('id')
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .maybeSingle();
-    if (!conv) return fail('not_found', 'Conversation not found', 404);
+    const db = getAdminDb();
+    const convRef = db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('conversations')
+      .doc(id);
 
-    let query = ctx.supabase
-      .from('messages')
-      .select('*')
-      .eq('conversation_id', id)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(limit + 1);
+    const convDoc = await convRef.get();
+    if (!convDoc.exists) return fail('not_found', 'Conversation not found', 404);
 
-    const kf = keysetFilter(cursor);
-    if (kf) query = query.or(kf);
+    const snap = await convRef.collection('messages').get();
+    const rows = snap.docs.map((doc) => {
+      const d = doc.data();
+      return {
+        id: doc.id,
+        conversation_id: id,
+        sender_type: d.sender_type || 'agent',
+        content_type: d.content_type || 'text',
+        content_text: d.content_text ?? null,
+        media_url: d.media_url ?? null,
+        template_name: d.template_name ?? null,
+        message_id: d.message_id ?? null,
+        status: d.status || 'sent',
+        created_at: d.created_at || new Date().toISOString(),
+      };
+    });
 
-    const { data, error } = await query;
-    if (error) {
-      console.error('[api/v1/messages] list error:', error);
-      return fail('internal', 'Failed to list messages', 500);
-    }
-
-    const { items, nextCursor } = buildPage(
-      (data ?? []) as Array<{ created_at: string; id: string }>,
-      limit
+    rows.sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
+
+    const { items, nextCursor } = buildPage(rows.slice(0, limit + 1), limit);
     return okList(
       items.map((m) => serializeMessage(m as unknown as Message)),
       nextCursor

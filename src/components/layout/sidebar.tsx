@@ -11,6 +11,7 @@ import { useUnreadNotifications } from "@/hooks/use-unread-notifications";
 import {
   Bell,
   Bot,
+  Code2,
   CreditCard,
   Crown,
   GitBranch,
@@ -104,6 +105,7 @@ const navItems: NavItem[] = [
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/keyword-flows", labelKey: "keywordFlows", icon: Zap },
+  { href: "/developer", labelKey: "developerApi", icon: Code2 },
   { href: "/billing", labelKey: "billingAndPlans", icon: CreditCard },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
 ];

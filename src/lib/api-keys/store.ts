@@ -1,94 +1,175 @@
 // ============================================================
-// API key store — the *auth-path* data access for public API keys.
+// API key store — Firebase Firestore persistence for public API keys.
 //
-// Only the read side lives here, and deliberately so: it runs with
-// the service-role client because a public-API caller has no Supabase
-// session, so RLS (which keys off `auth.uid()`) can't scope the
-// lookup. The management side (list / create / revoke) runs in the
-// dashboard under a real cookie session and goes through the RLS
-// client *inline* in the route handlers — same pattern as
-// `/api/account/invitations`. Keeping the RLS-bypassing surface tiny
-// and read-only here makes it easy to audit.
+// Keys are stored hashed (SHA-256) in the top-level `api_keys`
+// collection (doc ID = keyId) AND indexed by `key_hash` for O(1)
+// authentication lookup without scanning accounts.
 // ============================================================
 
-import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 
-/** Shape of an `api_keys` row as the auth path consumes it. */
+/** Shape of an `api_keys` document as the auth path consumes it. */
 export interface ApiKeyRow {
   id: string;
   account_id: string;
   created_by: string | null;
   name: string;
+  key_prefix?: string;
   scopes: string[];
+  allowed_ips?: string[];
   expires_at: string | null;
   revoked_at: string | null;
+  last_used_at?: string | null;
+  created_at?: string;
 }
 
 /**
- * Look up an *active* key by its SHA-256 hash. Returns null if no
- * row matches, or if the matching row is revoked or expired — so
- * callers never have to re-check liveness. Uses the service-role
- * client (RLS-bypassing); the hash is the only credential, so this
- * is the moment that establishes the caller's account.
+ * Look up an *active* key by its SHA-256 hash in Firestore.
+ * Returns null if no document matches, or if the matching key is
+ * revoked or expired.
  */
 export async function findActiveKeyByHash(
   hash: string
 ): Promise<ApiKeyRow | null> {
-  const { data, error } = await supabaseAdmin()
-    .from('api_keys')
-    .select('id, account_id, created_by, name, scopes, expires_at, revoked_at')
-    .eq('key_hash', hash)
-    .maybeSingle();
+  try {
+    const db = getAdminDb();
+    if (!db) return null;
 
-  if (error) {
-    console.error('[api-keys/store] lookup error:', error.message);
+    // 1. Direct hash-index lookup (O(1) document read, no composite index needed)
+    let data: Record<string, any> | null = null;
+    let docId: string | null = null;
+
+    const hashIndexDoc = await db.collection('api_key_hashes').doc(hash).get();
+    if (hashIndexDoc.exists) {
+      const idx = hashIndexDoc.data();
+      if (idx?.key_id) {
+        const keyDoc = await db.collection('api_keys').doc(idx.key_id).get();
+        if (keyDoc.exists) {
+          docId = keyDoc.id;
+          data = keyDoc.data() || null;
+        }
+      }
+    }
+
+    // 2. Fallback query on `api_keys` where key_hash == hash
+    if (!data) {
+      const snap = await db
+        .collection('api_keys')
+        .where('key_hash', '==', hash)
+        .limit(1)
+        .get();
+      if (!snap.empty) {
+        docId = snap.docs[0].id;
+        data = snap.docs[0].data();
+      }
+    }
+
+    if (!data || !docId) return null;
+
+    if (data.revoked_at) return null;
+    if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+      return null;
+    }
+
+    return {
+      id: docId,
+      account_id: data.account_id || data.accountId,
+      created_by: data.created_by ?? null,
+      name: data.name || 'API Key',
+      key_prefix: data.key_prefix,
+      scopes: Array.isArray(data.scopes) ? data.scopes : [],
+      allowed_ips: Array.isArray(data.allowed_ips) ? data.allowed_ips : [],
+      expires_at: data.expires_at ?? null,
+      revoked_at: data.revoked_at ?? null,
+      last_used_at: data.last_used_at ?? null,
+      created_at: data.created_at,
+    };
+  } catch (err) {
+    console.error('[api-keys/store] Firestore lookup error:', err);
     return null;
   }
-  if (!data) return null;
-
-  // Liveness checks in JS rather than SQL so the failure modes are
-  // explicit and the index stays a simple equality lookup.
-  if (data.revoked_at) return null;
-  if (data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
-    return null;
-  }
-
-  return data as ApiKeyRow;
 }
 
 /**
- * Fetch the account name for a resolved key, so `/api/v1/me` and any
- * future endpoint can echo it without a second round trip in the
- * route. Service-role; the key already proved account membership.
+ * Fetch the account name for a resolved key from Firestore.
  */
 export async function getAccountName(
   accountId: string
 ): Promise<string | null> {
-  const { data, error } = await supabaseAdmin()
-    .from('accounts')
-    .select('name')
-    .eq('id', accountId)
-    .maybeSingle();
-  if (error || !data) return null;
-  return (data.name as string) ?? null;
+  try {
+    const db = getAdminDb();
+    if (!db) return null;
+    const doc = await db.collection('accounts').doc(accountId).get();
+    if (!doc.exists) return null;
+    const data = doc.data();
+    return (data?.name as string) ?? 'My Workspace';
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Best-effort `last_used_at` bump. Fire-and-forget from the auth
- * path — a failed update just means the "last used" column lags;
- * it must never fail the request the caller is actually making.
+ * Best-effort `last_used_at` + usage counter bump in Firestore.
+ * Fire-and-forget from the auth path so it never slows the caller.
  */
 export function touchLastUsed(id: string): void {
-  void supabaseAdmin()
-    .from('api_keys')
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', id)
-    .then(({ error }) => {
-      if (error) {
-        console.warn(
-          '[api-keys/store] last_used_at bump failed:',
-          error.message
-        );
-      }
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const nowIso = new Date().toISOString();
+    void db
+      .collection('api_keys')
+      .doc(id)
+      .set(cleanForFirestore({ last_used_at: nowIso }), { merge: true })
+      .catch((err) => {
+        console.warn('[api-keys/store] last_used_at bump failed:', err?.message || err);
+      });
+  } catch {}
+}
+
+/**
+ * Log an external API request into `accounts/{accountId}/api_logs`
+ * so the tenant can inspect live API traffic & debug status codes
+ * right from their Developer Hub dashboard.
+ */
+export function logApiRequest(entry: {
+  accountId: string;
+  keyId: string;
+  keyName?: string;
+  method: string;
+  endpoint: string;
+  status: number;
+  to?: string | null;
+  messageType?: string | null;
+  channel?: string | null;
+  durationMs?: number;
+  error?: string | null;
+}): void {
+  try {
+    const db = getAdminDb();
+    if (!db) return;
+    const logId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const record = cleanForFirestore({
+      id: logId,
+      account_id: entry.accountId,
+      key_id: entry.keyId,
+      key_name: entry.keyName || null,
+      method: entry.method,
+      endpoint: entry.endpoint,
+      status: entry.status,
+      to: entry.to || null,
+      message_type: entry.messageType || null,
+      channel: entry.channel || null,
+      duration_ms: entry.durationMs ?? null,
+      error: entry.error || null,
+      created_at: new Date().toISOString(),
     });
+    void db
+      .collection('accounts')
+      .doc(entry.accountId)
+      .collection('api_logs')
+      .doc(logId)
+      .set(record)
+      .catch(() => {});
+  } catch {}
 }

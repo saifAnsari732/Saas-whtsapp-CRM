@@ -40,12 +40,13 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check session cookie or Authorization header
+  // Check session cookie, Authorization header, or X-API-Key header (for external /api/v1 callers)
   const sessionCookie = req.cookies.get('__session')?.value;
   const authHeader = req.headers.get('authorization');
-  const hasBearer = authHeader && authHeader.startsWith('Bearer ');
+  const hasBearer = authHeader && authHeader.trim().length > 0;
+  const hasApiKeyHeader = Boolean(req.headers.get('x-api-key')?.trim());
 
-  if (!sessionCookie && !hasBearer) {
+  if (!sessionCookie && !hasBearer && !hasApiKeyHeader) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -71,6 +72,7 @@ export const config = {
     '/pipelines/:path*',
     '/notifications/:path*',
     '/keyword-flows/:path*',
+    '/developer/:path*',
     '/profile/:path*',
     '/api/account/:path*',
     '/api/admin/:path*',

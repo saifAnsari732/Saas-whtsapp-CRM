@@ -16,7 +16,7 @@ import { TemplateManager } from '@/components/settings/template-manager';
 import { QuickRepliesManager } from '@/components/settings/quick-replies-manager';
 import { FieldsAndTagsPanel } from '@/components/settings/fields-and-tags-panel';
 import { DealsSettings } from '@/components/settings/deals-settings';
-import { ApiKeysSettings } from '@/components/settings/api-keys-settings';
+import { DeveloperHub } from '@/components/developer/developer-hub';
 import { MembersTab } from '@/components/settings/members-tab';
 import {
   resolveSection,
@@ -65,7 +65,7 @@ function SettingsPageInner() {
     'quick-replies': <QuickRepliesManager />,
     fields: <FieldsAndTagsPanel />,
     deals: <DealsSettings />,
-    api: <ApiKeysSettings />,
+    api: <DeveloperHub />,
   };
 
   return (

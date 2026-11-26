@@ -1,21 +1,36 @@
 // ============================================================
 // GET   /api/v1/contacts/{id} — read a contact  (scope: contacts:read)
 // PATCH /api/v1/contacts/{id} — update a contact (scope: contacts:write)
-//
-// Both are account-scoped: a contact belonging to another account
-// returns 404 (never 403 — don't reveal it exists elsewhere).
-// PATCH updates only the fields present in the body; pass `tags` (an
-// array of tag names) to replace the contact's tags.
+// Backed by Firebase Firestore
 // ============================================================
 
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
-import {
-  getContactById,
-  setContactTags,
-  resolveAuditUserId,
-  ContactError,
-} from '@/lib/api/v1/contacts';
+
+export const dynamic = 'force-dynamic';
+
+function serializeDoc(docId: string, data: Record<string, any>) {
+  const rawTags = Array.isArray(data.tags) ? data.tags : [];
+  const tags = rawTags.map((t: any) =>
+    typeof t === 'string'
+      ? { id: t, name: t, color: '#10b981' }
+      : { id: t.id || t.name, name: t.name || t.id, color: t.color || '#10b981' }
+  );
+  const cAt = data.created_at || data.createdAt || new Date().toISOString();
+  const uAt = data.updated_at || data.updatedAt || cAt;
+  return {
+    id: docId,
+    phone: data.phone || '',
+    name: data.name ?? null,
+    email: data.email ?? null,
+    company: data.company ?? null,
+    avatar_url: data.avatar_url || data.avatarUrl || null,
+    tags,
+    created_at: cAt,
+    updated_at: uAt,
+  };
+}
 
 export async function GET(
   request: Request,
@@ -24,9 +39,17 @@ export async function GET(
   try {
     const ctx = await requireApiKey(request, 'contacts:read');
     const { id } = await params;
-    const contact = await getContactById(ctx.supabase, ctx.accountId, id);
-    if (!contact) return fail('not_found', 'Contact not found', 404);
-    return ok(contact);
+
+    const db = getAdminDb();
+    const doc = await db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('contacts')
+      .doc(id)
+      .get();
+
+    if (!doc.exists) return fail('not_found', 'Contact not found', 404);
+    return ok(serializeDoc(doc.id, doc.data() || {}));
   } catch (err) {
     return toApiErrorResponse(err);
   }
@@ -48,14 +71,16 @@ export async function PATCH(
       return fail('bad_request', 'Request body must be a JSON object', 400);
     }
 
-    // Verify the contact is in this account before mutating anything.
-    const existing = await getContactById(ctx.supabase, ctx.accountId, id);
-    if (!existing) return fail('not_found', 'Contact not found', 404);
+    const db = getAdminDb();
+    const ref = db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('contacts')
+      .doc(id);
 
-    // Build a partial update from the provided scalar fields. A field
-    // is updated only when its key is PRESENT (so omitted fields are
-    // untouched); `null` clears it, a string sets it, and any other
-    // type is a 400 rather than a silently-ignored no-op.
+    const existing = await ref.get();
+    if (!existing.exists) return fail('not_found', 'Contact not found', 404);
+
     const updates: Record<string, unknown> = {};
     for (const field of ['name', 'email', 'company'] as const) {
       if (!(field in body)) continue;
@@ -67,36 +92,18 @@ export async function PATCH(
       }
     }
 
-    if (Object.keys(updates).length > 0) {
-      updates.updated_at = new Date().toISOString();
-      const { error } = await ctx.supabase
-        .from('contacts')
-        .update(updates)
-        .eq('id', id)
-        .eq('account_id', ctx.accountId);
-      if (error) {
-        console.error('[api/v1/contacts] update error:', error);
-        return fail('internal', 'Failed to update contact', 500);
-      }
-    }
-
     if (Array.isArray(body.tags)) {
-      const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
-      await setContactTags(
-        ctx.supabase,
-        ctx.accountId,
-        auditUserId,
-        id,
-        body.tags.filter((t): t is string => typeof t === 'string')
-      );
+      updates.tags = body.tags.filter((t): t is string => typeof t === 'string');
     }
 
-    const contact = await getContactById(ctx.supabase, ctx.accountId, id);
-    return ok(contact);
+    const nowIso = new Date().toISOString();
+    updates.updated_at = nowIso;
+    updates.updatedAt = nowIso;
+
+    await ref.set(cleanForFirestore(updates), { merge: true });
+    const updated = await ref.get();
+    return ok(serializeDoc(updated.id, updated.data() || {}));
   } catch (err) {
-    if (err instanceof ContactError) {
-      return fail(err.status === 400 ? 'bad_request' : 'internal', err.message, err.status);
-    }
     return toApiErrorResponse(err);
   }
 }

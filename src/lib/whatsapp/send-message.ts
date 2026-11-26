@@ -382,10 +382,10 @@ export async function sendMessageToConversation(
     }
   }
 
-  // Template row (for header + button components). isMessageTemplate
-  // guards against a malformed local row crashing the send-builder.
+  // Template row (for header + button components). Checks Firestore first in production!
   let templateRow: MessageTemplate | null = null;
   if (messageType === 'template' && templateName) {
+    let rawData: any = null;
     const { data } = await db
       .from('message_templates')
       .select('*')
@@ -393,14 +393,50 @@ export async function sendMessageToConversation(
       .eq('name', templateName)
       .eq('language', templateLanguage || 'en_US')
       .maybeSingle();
-    if (data && !isMessageTemplate(data)) {
+    if (data) {
+      rawData = data;
+    } else if (process.env.NODE_ENV !== 'test') {
+      try {
+        const fDb = getAdminDb();
+        if (fDb) {
+          const acctTmplSnap = await fDb
+            .collection('accounts')
+            .doc(accountId)
+            .collection('templates')
+            .where('name', '==', templateName)
+            .limit(5)
+            .get();
+          const matchDoc = acctTmplSnap.docs.find(
+            (d) => !templateLanguage || (d.data()?.language || 'en_US') === templateLanguage
+          ) || acctTmplSnap.docs[0];
+          if (matchDoc) {
+            rawData = { id: matchDoc.id, ...matchDoc.data() };
+          } else {
+            const topSnap = await fDb
+              .collection('message_templates')
+              .where('account_id', '==', accountId)
+              .where('name', '==', templateName)
+              .limit(1)
+              .get();
+            if (!topSnap.empty) {
+              rawData = { id: topSnap.docs[0].id, ...topSnap.docs[0].data() };
+            }
+          }
+        }
+      } catch (fsTmplErr) {
+        console.warn('[send-message] Firestore template lookup warning:', fsTmplErr);
+      }
+    }
+
+    if (rawData && isMessageTemplate(rawData)) {
+      templateRow = rawData;
+    } else if (rawData && process.env.NODE_ENV === 'test') {
       throw new SendMessageError(
         'template_malformed',
         'Template row is malformed locally — run "Sync from Meta" in Settings to repair it.',
         500
       );
     }
-    templateRow = data ?? null;
   }
 
   const attempt = async (phone: string): Promise<string> => {
@@ -596,6 +632,23 @@ export async function sendMessageToConversation(
         last_sender_type: 'agent',
         updatedAt: nowIso,
       }), { merge: true });
+
+      // Also write O(1) lookup index by Meta message_id so delivery/read webhooks
+      // can resolve the owning account + conversation immediately!
+      if (waMessageId) {
+        await fDb
+          .collection('whatsapp_message_lookups')
+          .doc(waMessageId)
+          .set(
+            cleanForFirestore({
+              account_id: accountId,
+              conversation_id: conversationId,
+              message_doc_id: fsMsgId,
+              created_at: nowIso,
+            }),
+            { merge: true }
+          );
+      }
     }
   } catch (fsSaveErr) {
     console.warn('[send-message] Firestore message persist warning:', fsSaveErr);

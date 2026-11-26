@@ -1,99 +1,99 @@
 // ============================================================
 // GET  /api/v1/contacts  — list contacts (scope: contacts:read)
-// POST /api/v1/contacts  — create a contact  (scope: contacts:write)
-//
-// List is keyset-paginated (see src/lib/api/v1/pagination.ts) and
-// supports `?search=` (name/phone) and `?tag=<tagId>` filters. Create
-// is find-or-create by phone: an existing match returns 200 with
-// `created: false`; a new row returns 201 with `created: true`.
+// POST /api/v1/contacts  — create/upsert contact (scope: contacts:write)
+// Backed by Firebase Firestore: `accounts/{accountId}/contacts`
 // ============================================================
 
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import { requireApiKey } from '@/lib/auth/api-context';
+import { logApiRequest } from '@/lib/api-keys/store';
 import { ok, okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
+import { parseListParams, buildPage } from '@/lib/api/v1/pagination';
 import {
-  parseListParams,
-  keysetFilter,
-  buildPage,
-} from '@/lib/api/v1/pagination';
-import {
-  CONTACT_SELECT,
-  serializeContact,
-  findOrCreateContact,
-  setContactTags,
-  getContactById,
-  resolveAuditUserId,
-  ContactError,
-} from '@/lib/api/v1/contacts';
+  sanitizePhoneForMeta,
+  isValidE164,
+  normalizePhone,
+  phonesMatch,
+} from '@/lib/whatsapp/phone-utils';
 
-// PostgREST filter values are comma/paren-delimited; strip anything
-// that could break the `.or()` grammar before interpolating a search
-// term. Leaves the characters a phone or name legitimately contains.
-function sanitizeSearch(raw: string): string {
-  return raw.replace(/[^\p{L}\p{N} +@.\-_]/gu, '').trim();
+export const dynamic = 'force-dynamic';
+
+function formatFirestoreContact(docId: string, data: Record<string, any>) {
+  const rawTags = Array.isArray(data.tags) ? data.tags : [];
+  const tags = rawTags.map((t: any) =>
+    typeof t === 'string'
+      ? { id: t, name: t, color: '#10b981' }
+      : { id: t.id || t.name, name: t.name || t.id, color: t.color || '#10b981' }
+  );
+  const cAt = data.created_at || data.createdAt || new Date().toISOString();
+  const uAt = data.updated_at || data.updatedAt || cAt;
+  return {
+    id: docId,
+    phone: data.phone || '',
+    name: data.name ?? null,
+    email: data.email ?? null,
+    company: data.company ?? null,
+    avatar_url: data.avatar_url || data.avatarUrl || null,
+    tags,
+    created_at: cAt,
+    updated_at: uAt,
+  };
 }
 
 export async function GET(request: Request) {
+  const startedAt = Date.now();
   try {
     const ctx = await requireApiKey(request, 'contacts:read');
-    const { limit, cursor } = parseListParams(request);
+    const { limit } = parseListParams(request);
     const url = new URL(request.url);
-    const search = sanitizeSearch(url.searchParams.get('search') ?? '');
+    const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
     const tag = url.searchParams.get('tag');
 
-    // When filtering by tag, add an aliased INNER join on contact_tags
-    // used purely for the WHERE — the parent is kept only if it has the
-    // tag. The main `contact_tags(tags(*))` embed still returns the
-    // contact's FULL tag set for serialization. This filters in one
-    // bounded query (paged by limit+1) instead of pre-fetching an
-    // unbounded id list into an `.in(...)`.
-    const selectClause = tag
-      ? `${CONTACT_SELECT}, tag_filter:contact_tags!inner(tag_id)`
-      : CONTACT_SELECT;
+    const db = getAdminDb();
+    const snap = await db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('contacts')
+      .get();
 
-    let query = ctx.supabase
-      .from('contacts')
-      .select(selectClause)
-      .eq('account_id', ctx.accountId);
+    let all = snap.docs.map((doc) => formatFirestoreContact(doc.id, doc.data()));
 
     if (search) {
-      query = query.or(`name.ilike.*${search}*,phone.ilike.*${search}*`);
+      all = all.filter(
+        (c) =>
+          (c.name && c.name.toLowerCase().includes(search)) ||
+          (c.phone && c.phone.toLowerCase().includes(search))
+      );
     }
 
     if (tag) {
-      query = query.eq('tag_filter.tag_id', tag);
+      all = all.filter((c) =>
+        c.tags.some((t: any) => t.id === tag || t.name.toLowerCase() === tag.toLowerCase())
+      );
     }
 
-    query = query
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(limit + 1);
+    all.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-    const kf = keysetFilter(cursor);
-    if (kf) query = query.or(kf);
+    const { items, nextCursor } = buildPage(all.slice(0, limit + 1), limit);
 
-    const { data, error } = await query;
-    if (error) {
-      console.error('[api/v1/contacts] list error:', error);
-      return fail('internal', 'Failed to list contacts', 500);
-    }
+    logApiRequest({
+      accountId: ctx.accountId,
+      keyId: ctx.keyId,
+      keyName: ctx.keyName,
+      method: 'GET',
+      endpoint: '/api/v1/contacts',
+      status: 200,
+      durationMs: Date.now() - startedAt,
+    });
 
-    // Cast via unknown: the conditional `selectClause` (with the
-    // tag_filter alias) is a runtime string, so supabase-js can't infer
-    // a row type from it.
-    const { items, nextCursor } = buildPage(
-      (data ?? []) as unknown as Array<{ created_at: string; id: string }>,
-      limit
-    );
-    return okList(
-      items.map((r) => serializeContact(r as Record<string, unknown>)),
-      nextCursor
-    );
+    return okList(items, nextCursor);
   } catch (err) {
     return toApiErrorResponse(err);
   }
 }
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   try {
     const ctx = await requireApiKey(request, 'contacts:write');
 
@@ -105,45 +105,94 @@ export async function POST(request: Request) {
       return fail('bad_request', 'Request body must be a JSON object', 400);
     }
 
-    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
-    if (!phone) {
+    const rawPhone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    if (!rawPhone) {
       return fail('bad_request', "'phone' is required", 400);
     }
 
-    const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);
-
-    const { id, created } = await findOrCreateContact(
-      ctx.supabase,
-      ctx.accountId,
-      auditUserId,
-      {
-        phone,
-        name: typeof body.name === 'string' ? body.name : undefined,
-        email: typeof body.email === 'string' ? body.email : undefined,
-        company: typeof body.company === 'string' ? body.company : undefined,
-      }
-    );
-
-    if (Array.isArray(body.tags)) {
-      await setContactTags(
-        ctx.supabase,
-        ctx.accountId,
-        auditUserId,
-        id,
-        body.tags.filter((t): t is string => typeof t === 'string')
-      );
-    }
-
-    const contact = await getContactById(ctx.supabase, ctx.accountId, id);
-    return ok(contact, created ? 201 : 200);
-  } catch (err) {
-    if (err instanceof ContactError) {
+    const sanitized = sanitizePhoneForMeta(rawPhone);
+    if (!isValidE164(sanitized)) {
       return fail(
-        err.status === 400 ? 'bad_request' : 'internal',
-        err.message,
-        err.status
+        'bad_request',
+        "'phone' must be a valid phone number in E.164 format (e.g. +919876543210)",
+        400
       );
     }
+
+    const db = getAdminDb();
+    const contactsRef = db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('contacts');
+
+    const cleanDigits = normalizePhone(sanitized);
+    let contactId = `c_${cleanDigits}`;
+    let created = false;
+
+    const directDoc = await contactsRef.doc(contactId).get();
+    let existingData: Record<string, any> | null = directDoc.exists
+      ? directDoc.data() || null
+      : null;
+
+    if (!existingData) {
+      const snap = await contactsRef.limit(500).get();
+      const matched = snap.docs.find((d) => {
+        const p = d.data()?.phone;
+        return typeof p === 'string' && phonesMatch(p, sanitized);
+      });
+      if (matched) {
+        contactId = matched.id;
+        existingData = matched.data();
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const tags = Array.isArray(body.tags)
+      ? body.tags.filter((t): t is string => typeof t === 'string')
+      : existingData?.tags || [];
+
+    const record = cleanForFirestore({
+      id: contactId,
+      account_id: ctx.accountId,
+      accountId: ctx.accountId,
+      phone: sanitized,
+      name:
+        typeof body.name === 'string' && body.name.trim()
+          ? body.name.trim()
+          : existingData?.name || sanitized,
+      email:
+        typeof body.email === 'string'
+          ? body.email
+          : existingData?.email ?? null,
+      company:
+        typeof body.company === 'string'
+          ? body.company
+          : existingData?.company ?? null,
+      tags,
+      source: existingData?.source || 'external_api',
+      created_at: existingData?.created_at || existingData?.createdAt || nowIso,
+      createdAt: existingData?.createdAt || existingData?.created_at || nowIso,
+      updated_at: nowIso,
+      updatedAt: nowIso,
+    });
+
+    if (!existingData) created = true;
+
+    await contactsRef.doc(contactId).set(record, { merge: true });
+
+    logApiRequest({
+      accountId: ctx.accountId,
+      keyId: ctx.keyId,
+      keyName: ctx.keyName,
+      method: 'POST',
+      endpoint: '/api/v1/contacts',
+      status: created ? 201 : 200,
+      to: sanitized,
+      durationMs: Date.now() - startedAt,
+    });
+
+    return ok(formatFirestoreContact(contactId, record), created ? 201 : 200);
+  } catch (err) {
     return toApiErrorResponse(err);
   }
 }

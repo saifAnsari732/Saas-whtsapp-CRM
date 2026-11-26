@@ -1,30 +1,12 @@
 // ============================================================
 // Public API authentication — resolve a request's API key into an
-// account context.
+// account context backed by Firebase Firestore.
 //
-// This is the machine-to-machine counterpart of `getCurrentAccount`
-// (cookie session → account). Where the dashboard authenticates a
-// human via Supabase cookies, the public API authenticates a caller
-// via `Authorization: Bearer wacrm_live_…`.
-//
-// Calling convention — every `/api/v1` route does:
-//
-//   try {
-//     const ctx = await requireApiKey(request, "messages:send");
-//     // ctx.supabase   — service-role client (no user session exists)
-//     // ctx.accountId  — the key's account; scope every query by it
-//     // ctx.scopes     — granted scopes
-//     // ctx.keyId      — for logging / the rate-limit bucket
-//   } catch (err) {
-//     return toApiErrorResponse(err);   // maps ApiError → envelope
-//   }
-//
-// Why a service-role client: an API caller has no Supabase session,
-// so there's no `auth.uid()` for RLS to match. The key lookup itself
-// establishes the account; from there every downstream query MUST be
-// explicitly filtered by `ctx.accountId` (the same discipline the
-// dashboard's send route already follows). The key never escalates
-// past its own account because the account is fixed at lookup time.
+// Supports:
+//   1. `Authorization: Bearer wacrm_live_...`
+//   2. `X-API-Key: wacrm_live_...` (convenient for external webhooks/cURL)
+//   3. Optional per-key IP allowlist (`allowed_ips`)
+//   4. Per-key rate limiting + scope enforcement
 // ============================================================
 
 import type { SupabaseClient } from '@/lib/supabase';
@@ -37,26 +19,24 @@ import { forbidden, rateLimited, unauthorized } from '@/lib/api/v1/respond';
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 
 export interface ApiKeyContext {
-  /** Discriminant — lets shared logic tell key auth from cookie auth. */
   authType: 'api_key';
-  /** Service-role Supabase client. RLS-bypassing; scope by accountId. */
   supabase: SupabaseClient;
-  /** The account this key belongs to. */
   accountId: string;
-  /** The key row id — for audit logging and the rate-limit bucket. */
   keyId: string;
-  /** Scopes granted to this key. */
+  keyName: string;
   scopes: string[];
-  /** Who minted the key (null if that user was later removed). */
   createdBy: string | null;
 }
 
 /**
- * Extract the bearer token from the `Authorization` header.
- * Tolerates the `Bearer ` prefix being absent (some clients send the
- * bare key) but requires the value to look like one of our keys.
+ * Extract the API key from `Authorization: Bearer ...` or `X-API-Key` header.
  */
 function extractKey(request: Request): string | null {
+  const xApiKey = request.headers.get('x-api-key');
+  if (xApiKey && xApiKey.trim().length > 0) {
+    return xApiKey.trim();
+  }
+
   const header = request.headers.get('authorization');
   if (!header) return null;
   const value = header.startsWith('Bearer ')
@@ -65,17 +45,19 @@ function extractKey(request: Request): string | null {
   return value.length > 0 ? value : null;
 }
 
+function extractCallerIp(request: Request): string | null {
+  const xff = request.headers.get('x-forwarded-for');
+  if (xff) {
+    const first = xff.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  const realIp = request.headers.get('x-real-ip');
+  if (realIp) return realIp.trim();
+  return null;
+}
+
 /**
- * Authenticate a public-API request and (optionally) enforce a
- * single scope. Throws an `ApiError` (mapped to the envelope by
- * `toApiErrorResponse`) on any failure:
- *
- *   401 unauthorized — no key, malformed, unknown, revoked, expired
- *   403 forbidden    — valid key without the required scope
- *   429 rate_limited — per-key budget exhausted
- *
- * On success, bumps `last_used_at` (fire-and-forget) and returns the
- * account context.
+ * Authenticate a public-API request and (optionally) enforce a scope.
  */
 export async function requireApiKey(
   request: Request,
@@ -88,17 +70,23 @@ export async function requireApiKey(
 
   const row = await findActiveKeyByHash(hashApiKey(presented));
   if (!row) {
-    // Covers unknown, revoked, and expired keys alike — we don't
-    // distinguish them on the wire so a probe can't learn whether a
-    // key ever existed.
     throw unauthorized();
   }
 
-  // Rate-limit per key, before the scope check, so an unauthorized-
-  // scope caller still can't hammer the endpoint for free.
+  // Rate-limit per key, before the scope/IP check
   const limit = checkRateLimit(`apikey:${row.id}`, RATE_LIMITS.publicApi);
   if (!limit.success) {
     throw rateLimited(limit);
+  }
+
+  // Optional IP allowlist enforcement when configured on the key
+  if (Array.isArray(row.allowed_ips) && row.allowed_ips.length > 0) {
+    const callerIp = extractCallerIp(request);
+    if (!callerIp || !row.allowed_ips.includes(callerIp)) {
+      throw forbidden(
+        `Request IP ${callerIp || 'unknown'} is not in this API key's allowlist`
+      );
+    }
   }
 
   if (scope && !hasScope(row.scopes, scope)) {
@@ -112,6 +100,7 @@ export async function requireApiKey(
     supabase: supabaseAdmin(),
     accountId: row.account_id,
     keyId: row.id,
+    keyName: row.name || 'API Key',
     scopes: row.scopes,
     createdBy: row.created_by,
   };

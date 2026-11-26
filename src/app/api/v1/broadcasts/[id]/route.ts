@@ -1,15 +1,13 @@
 // ============================================================
 // GET /api/v1/broadcasts/{id} — broadcast status + counts
-// (scope: broadcasts:send).
-//
-// Poll this after POST /api/v1/broadcasts to watch the fan-out
-// progress. `status` moves 'sending' → 'sent'; the delivered/read
-// counts continue to climb as Meta delivery webhooks arrive.
-// Account-scoped: a foreign id → 404.
+// Backed by Firebase Firestore
 // ============================================================
 
+import { getAdminDb } from '@/lib/firebase/admin';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -19,22 +17,32 @@ export async function GET(
     const ctx = await requireApiKey(request, 'broadcasts:send');
     const { id } = await params;
 
-    const { data, error } = await ctx.supabase
-      .from('broadcasts')
-      .select(
-        'id, name, template_name, template_language, status, total_recipients, sent_count, delivered_count, read_count, replied_count, failed_count, created_at, updated_at'
-      )
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .maybeSingle();
+    const db = getAdminDb();
+    const doc = await db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('broadcasts')
+      .doc(id)
+      .get();
 
-    if (error) {
-      console.error('[api/v1/broadcasts] read error:', error);
-      return fail('internal', 'Failed to read broadcast', 500);
-    }
-    if (!data) return fail('not_found', 'Broadcast not found', 404);
+    if (!doc.exists) return fail('not_found', 'Broadcast not found', 404);
 
-    return ok(data);
+    const d = doc.data() || {};
+    return ok({
+      id: doc.id,
+      name: d.name || '',
+      template_name: d.template_name || '',
+      template_language: d.template_language || 'en_US',
+      status: d.status || 'sending',
+      total_recipients: d.total_recipients || 0,
+      sent_count: d.sent_count || 0,
+      delivered_count: d.delivered_count || 0,
+      read_count: d.read_count || 0,
+      replied_count: d.replied_count || 0,
+      failed_count: d.failed_count || 0,
+      created_at: d.created_at || new Date().toISOString(),
+      updated_at: d.updated_at || new Date().toISOString(),
+    });
   } catch (err) {
     return toApiErrorResponse(err);
   }

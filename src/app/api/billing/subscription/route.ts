@@ -155,6 +155,7 @@ export async function GET() {
         '/automations',
         '/flows',
         '/keyword-flows',
+        '/developer',
         '/contacts',
         '/pipelines',
         '/agents',

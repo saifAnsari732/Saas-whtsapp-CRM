@@ -1,0 +1,1530 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import {
+  Activity,
+  Check,
+  CheckCircle2,
+  Code2,
+  Copy,
+  ExternalLink,
+  Globe,
+  KeyRound,
+  Loader2,
+  Lock,
+  Play,
+  Plus,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Webhook,
+  Zap,
+} from 'lucide-react';
+
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { useAuth } from '@/hooks/use-auth';
+import {
+  API_SCOPES,
+  SCOPE_DESCRIPTIONS,
+  type ApiScope,
+} from '@/lib/api-keys/scopes';
+import {
+  WEBHOOK_EVENTS,
+  WEBHOOK_EVENT_DESCRIPTIONS,
+  type WebhookEvent,
+} from '@/lib/webhooks/events';
+
+interface ApiKeyItem {
+  id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[];
+  allowed_ips?: string[];
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+interface WebhookItem {
+  id: string;
+  url: string;
+  events: string[];
+  is_active: boolean;
+  last_delivery_at: string | null;
+  failure_count: number;
+  created_at: string;
+}
+
+interface ApiLogItem {
+  id: string;
+  key_name?: string | null;
+  method: string;
+  endpoint: string;
+  status: number;
+  to?: string | null;
+  message_type?: string | null;
+  duration_ms?: number | null;
+  error?: string | null;
+  created_at: string;
+}
+
+interface TemplateOption {
+  name: string;
+  language: string;
+  body_text?: string;
+}
+
+type CodeLang = 'curl' | 'nodejs' | 'python' | 'php';
+
+export function DeveloperHub() {
+  const { canEditSettings } = useAuth();
+
+  const [baseUrl, setBaseUrl] = useState('https://your-domain.com');
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setBaseUrl(window.location.origin);
+    }
+  }, []);
+
+  // Data states
+  const [keys, setKeys] = useState<ApiKeyItem[]>([]);
+  const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
+  const [logs, setLogs] = useState<ApiLogItem[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Create API key dialog state
+  const [createKeyOpen, setCreateKeyOpen] = useState(false);
+  const [keyName, setKeyName] = useState('');
+  const [keyScopes, setKeyScopes] = useState<ApiScope[]>([
+    'messages:send',
+    'messages:read',
+    'contacts:write',
+  ]);
+  const [allowedIpsRaw, setAllowedIpsRaw] = useState('');
+  const [expiryDays, setExpiryDays] = useState<string>('never');
+  const [creatingKey, setCreatingKey] = useState(false);
+  const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+
+  // Create Webhook dialog state
+  const [createWhOpen, setCreateWhOpen] = useState(false);
+  const [whUrl, setWhUrl] = useState('');
+  const [whEvents, setWhEvents] = useState<WebhookEvent[]>([
+    'message.received',
+    'message.status_updated',
+  ]);
+  const [creatingWh, setCreatingWh] = useState(false);
+  const [revealedWhSecret, setRevealedWhSecret] = useState<string | null>(null);
+  const [pingingWhId, setPingingWhId] = useState<string | null>(null);
+
+  // Playground & Code Generator state
+  const [playApiKey, setPlayApiKey] = useState('');
+  const [playTo, setPlayTo] = useState('+919876543210');
+  const [playCustomerName, setPlayCustomerName] = useState('Rahul Sharma');
+  const [playType, setPlayType] = useState<'template' | 'text' | 'image' | 'document'>('template');
+  const [playText, setPlayText] = useState('Hello! Your OTP verification code is 482910.');
+  const [playTemplateName, setPlayTemplateName] = useState('order_status_update');
+  const [playTemplateLang, setPlayTemplateLang] = useState('en_US');
+  const [playTemplateParams, setPlayTemplateParams] = useState('Rahul, ORD-9921');
+  const [playMediaUrl, setPlayMediaUrl] = useState('https://example.com/invoice.pdf');
+  const [codeLang, setCodeLang] = useState<CodeLang>('nodejs');
+  const [sendingTest, setSendingTest] = useState(false);
+  const [testResponse, setTestResponse] = useState<{
+    status: number;
+    durationMs: number;
+    body: unknown;
+  } | null>(null);
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [keysRes, whRes, logsRes, tmplRes] = await Promise.all([
+        fetch('/api/account/api-keys', { cache: 'no-store' }),
+        fetch('/api/account/webhooks', { cache: 'no-store' }),
+        fetch('/api/account/api-logs', { cache: 'no-store' }),
+        fetch('/api/whatsapp/templates?status=all', { cache: 'no-store' }),
+      ]);
+
+      if (keysRes.ok) {
+        const d = await keysRes.json();
+        setKeys(Array.isArray(d.keys) ? d.keys : []);
+      }
+      if (whRes.ok) {
+        const d = await whRes.json();
+        setWebhooks(Array.isArray(d.webhooks) ? d.webhooks : []);
+      }
+      if (logsRes.ok) {
+        const d = await logsRes.json();
+        setLogs(Array.isArray(d.logs) ? d.logs : []);
+      }
+      if (tmplRes.ok) {
+        const d = await tmplRes.json();
+        const list = Array.isArray(d.templates) ? d.templates : [];
+        setTemplates(list);
+        if (list.length > 0 && !list.some((t: any) => t.name === playTemplateName)) {
+          setPlayTemplateName(list[0].name);
+          setPlayTemplateLang(list[0].language || 'en_US');
+        }
+      }
+    } catch (err) {
+      console.error('[DeveloperHub] load error:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [playTemplateName]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  // Build request JSON payload dynamically from form controls
+  const requestPayload = useMemo(() => {
+    const base: Record<string, unknown> = {
+      to: playTo.trim() || '+919876543210',
+      name: playCustomerName.trim() || undefined,
+      type: playType,
+    };
+
+    if (playType === 'text') {
+      base.text = playText;
+    } else if (playType === 'template') {
+      const params = playTemplateParams
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      base.template = {
+        name: playTemplateName.trim() || 'hello_world',
+        language: playTemplateLang.trim() || 'en_US',
+        ...(params.length > 0 ? { params } : {}),
+      };
+    } else if (playType === 'image' || playType === 'document') {
+      base.media_url = playMediaUrl.trim();
+      if (playText.trim()) base.text = playText.trim();
+      if (playType === 'document') base.filename = 'document.pdf';
+    }
+
+    return base;
+  }, [
+    playTo,
+    playCustomerName,
+    playType,
+    playText,
+    playTemplateName,
+    playTemplateLang,
+    playTemplateParams,
+    playMediaUrl,
+  ]);
+
+  const codeSnippet = useMemo(() => {
+    const keyDisplay = playApiKey.trim() || 'wacrm_live_YOUR_SECRET_API_KEY';
+    const endpoint = `${baseUrl}/api/v1/messages`;
+    const jsonPretty = JSON.stringify(requestPayload, null, 2);
+
+    if (codeLang === 'curl') {
+      return `curl -X POST "${endpoint}" \\
+  -H "Authorization: Bearer ${keyDisplay}" \\
+  -H "Content-Type: application/json" \\
+  -d '${jsonPretty}'`;
+    }
+
+    if (codeLang === 'nodejs') {
+      return `// Node.js / Next.js / Express — Send WhatsApp Message via External API
+const response = await fetch("${endpoint}", {
+  method: "POST",
+  headers: {
+    "Authorization": "Bearer ${keyDisplay}",
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify(${jsonPretty.replace(/\n/g, '\n  ')}),
+});
+
+const result = await response.json();
+console.log("WhatsApp API Response:", result);`;
+    }
+
+    if (codeLang === 'python') {
+      return `# Python (Django / FastAPI / Flask) — Send WhatsApp Message
+import requests
+
+url = "${endpoint}"
+headers = {
+    "Authorization": "Bearer ${keyDisplay}",
+    "Content-Type": "application/json",
+}
+payload = ${jsonPretty}
+
+response = requests.post(url, json=payload, headers=headers, timeout=15)
+print(response.status_code, response.json())`;
+    }
+
+    return `<?php
+// PHP / Laravel / WordPress / WooCommerce — Send WhatsApp Message
+$ch = curl_init("${endpoint}");
+$payload = json_encode(${jsonPretty}, JSON_UNESCAPED_SLASHES);
+
+curl_setopt_array($ch, [
+    CURLOPT_POST => true,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER => [
+        "Authorization: Bearer ${keyDisplay}",
+        "Content-Type: application/json",
+    ],
+    CURLOPT_POSTFIELDS => $payload,
+]);
+
+$response = curl_exec($ch);
+curl_close($ch);
+echo $response;`;
+  }, [playApiKey, baseUrl, requestPayload, codeLang]);
+
+  async function handleCreateKey() {
+    if (!keyName.trim()) {
+      toast.error('Please enter a name for your API key (e.g. Shopify Backend)');
+      return;
+    }
+    setCreatingKey(true);
+    try {
+      const allowedIps = allowedIpsRaw
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const expiresInDays =
+        expiryDays === 'never' ? undefined : Number(expiryDays);
+
+      const res = await fetch('/api/account/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: keyName.trim(),
+          scopes: keyScopes,
+          allowedIps,
+          expiresInDays,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to create API key');
+        return;
+      }
+      setRevealedKey(data.plaintext);
+      // Auto-fill into Playground so user can test immediately!
+      setPlayApiKey(data.plaintext);
+      toast.success('API Key generated! Copy it now — it will only be shown once.');
+      void loadAll();
+    } catch {
+      toast.error('Network error while creating API key');
+    } finally {
+      setCreatingKey(false);
+    }
+  }
+
+  async function handleRevokeKey(key: ApiKeyItem) {
+    setRevokingId(key.id);
+    try {
+      const res = await fetch(`/api/account/api-keys/${key.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        toast.error(d.error || 'Failed to revoke key');
+        return;
+      }
+      toast.success(`API key "${key.name}" revoked immediately`);
+      setKeys((prev) =>
+        prev.map((k) =>
+          k.id === key.id ? { ...k, revoked_at: new Date().toISOString() } : k
+        )
+      );
+    } catch {
+      toast.error('Network error');
+    } finally {
+      setRevokingId(null);
+    }
+  }
+
+  async function handleCreateWebhook() {
+    if (!whUrl.trim().startsWith('https://')) {
+      toast.error('Webhook URL must start with https://');
+      return;
+    }
+    if (whEvents.length === 0) {
+      toast.error('Select at least one event');
+      return;
+    }
+    setCreatingWh(true);
+    try {
+      const res = await fetch('/api/account/webhooks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: whUrl.trim(), events: whEvents }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to register webhook');
+        return;
+      }
+      setRevealedWhSecret(data.secret);
+      toast.success('Webhook endpoint registered!');
+      void loadAll();
+    } catch {
+      toast.error('Network error while creating webhook');
+    } finally {
+      setCreatingWh(false);
+    }
+  }
+
+  async function handleToggleWebhook(wh: WebhookItem, nextActive: boolean) {
+    try {
+      const res = await fetch(`/api/account/webhooks/${wh.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      if (res.ok) {
+        setWebhooks((prev) =>
+          prev.map((w) =>
+            w.id === wh.id
+              ? { ...w, is_active: nextActive, failure_count: nextActive ? 0 : w.failure_count }
+              : w
+          )
+        );
+        toast.success(nextActive ? 'Webhook enabled' : 'Webhook paused');
+      }
+    } catch {}
+  }
+
+  async function handleDeleteWebhook(wh: WebhookItem) {
+    try {
+      const res = await fetch(`/api/account/webhooks/${wh.id}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setWebhooks((prev) => prev.filter((w) => w.id !== wh.id));
+        toast.success('Webhook deleted');
+      }
+    } catch {}
+  }
+
+  async function handlePingWebhook(wh: WebhookItem) {
+    setPingingWhId(wh.id);
+    try {
+      const res = await fetch(`/api/account/webhooks/${wh.id}`, {
+        method: 'POST',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success) {
+        toast.success(`Signed test ping delivered! (${data.status} OK in ${data.durationMs}ms)`);
+        void loadAll();
+      } else {
+        toast.error(data.error || `Endpoint returned HTTP ${data.status || 'error'}`);
+      }
+    } catch {
+      toast.error('Test ping failed');
+    } finally {
+      setPingingWhId(null);
+    }
+  }
+
+  async function handleLiveTestSend() {
+    if (!playApiKey.trim()) {
+      toast.error('Paste your wacrm_live_... API key first (or create a new key above)');
+      return;
+    }
+    setSendingTest(true);
+    setTestResponse(null);
+    const t0 = Date.now();
+    try {
+      const res = await fetch('/api/v1/messages', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${playApiKey.trim()}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestPayload),
+      });
+      const data = await res.json().catch(() => ({}));
+      const durationMs = Date.now() - t0;
+      setTestResponse({ status: res.status, durationMs, body: data });
+
+      if (res.ok) {
+        toast.success('Message dispatched & synced to your CRM Inbox!');
+        void loadAll();
+      } else {
+        toast.error(data?.error?.message || 'API returned an error');
+      }
+    } catch (err: any) {
+      setTestResponse({
+        status: 0,
+        durationMs: Date.now() - t0,
+        body: { error: err?.message || 'Network failure' },
+      });
+    } finally {
+      setSendingTest(false);
+    }
+  }
+
+  const activeKeysCount = keys.filter(
+    (k) =>
+      !k.revoked_at &&
+      (!k.expires_at || new Date(k.expires_at).getTime() > Date.now())
+  ).length;
+
+  return (
+    <div className="space-y-6 pb-12">
+      {/* Top Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/80 via-slate-900 to-slate-950 p-6 text-white shadow-lg">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>Enterprise External Integration Gateway • SHA-256 + HMAC Secured</span>
+            </div>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Developer API & External App Integration
+            </h1>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              Send WhatsApp OTPs, order confirmations, invoices, and alerts directly from your own website, ERP, Shopify, or backend code using your approved Cloud API — 100% synced with your{' '}
+              <Link href="/inbox" className="underline font-semibold text-emerald-400 hover:text-emerald-300">
+                Shared CRM Inbox
+              </Link>
+              .
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {canEditSettings && (
+              <Button
+                onClick={() => {
+                  setRevealedKey(null);
+                  setKeyName('');
+                  setCreateKeyOpen(true);
+                }}
+                className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold rounded-xl shadow-md"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Generate API Key
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => void loadAll()}
+              className="border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-700 rounded-xl"
+            >
+              <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        {/* Security & Architecture Pills */}
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 pt-4 border-t border-white/10 text-xs">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+              <KeyRound className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-slate-400">Active API Keys</p>
+              <p className="font-bold text-white">{activeKeysCount} Active</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-slate-400">Key Storage</p>
+              <p className="font-bold text-white">SHA-256 Zero-Plaintext</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
+              <Webhook className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-slate-400">Event Webhooks</p>
+              <p className="font-bold text-white">{webhooks.length} Endpoints</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
+              <Activity className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-slate-400">Recent API Calls</p>
+              <p className="font-bold text-white">{logs.length} Logged</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Tabs */}
+      <Tabs defaultValue="quickstart" className="space-y-5">
+        <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1 rounded-xl">
+          <TabsTrigger value="quickstart" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+            <Terminal className="h-4 w-4" />
+            Live Playground & Code
+          </TabsTrigger>
+          <TabsTrigger value="keys" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+            <KeyRound className="h-4 w-4" />
+            API Keys ({keys.length})
+          </TabsTrigger>
+          <TabsTrigger value="webhooks" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+            <Webhook className="h-4 w-4" />
+            Outgoing Webhooks ({webhooks.length})
+          </TabsTrigger>
+          <TabsTrigger value="logs" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+            <Activity className="h-4 w-4" />
+            API Request Logs ({logs.length})
+          </TabsTrigger>
+          <TabsTrigger value="reference" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+            <Code2 className="h-4 w-4" />
+            Endpoints Reference
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ================= TAB 1: PLAYGROUND & CODE SNIPPETS ================= */}
+        <TabsContent value="quickstart" className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left: Interactive Builder */}
+            <Card className="lg:col-span-5 border-border shadow-xs">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Sparkles className="h-4 w-4 text-emerald-500" />
+                  Interactive API Request Builder
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Configure your payload below — code snippets update live & you can fire a real WhatsApp test message!
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">Secret API Key</Label>
+                    {keys.length === 0 && canEditSettings && (
+                      <button
+                        type="button"
+                        onClick={() => setCreateKeyOpen(true)}
+                        className="text-[11px] font-semibold text-emerald-600 hover:underline"
+                      >
+                        + Generate Key First
+                      </button>
+                    )}
+                  </div>
+                  <Input
+                    type="password"
+                    placeholder="wacrm_live_..."
+                    value={playApiKey}
+                    onChange={(e) => setPlayApiKey(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Recipient Phone (E.164)</Label>
+                    <Input
+                      placeholder="+919876543210"
+                      value={playTo}
+                      onChange={(e) => setPlayTo(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Contact Name (Auto-saved in CRM)</Label>
+                    <Input
+                      placeholder="Rahul Sharma"
+                      value={playCustomerName}
+                      onChange={(e) => setPlayCustomerName(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Message Type</Label>
+                  <Select
+                    value={playType}
+                    onValueChange={(v) => setPlayType(v as typeof playType)}
+                  >
+                    <SelectTrigger className="text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="template">
+                        Approved Cloud API Template (Best for OTP / Business Initiated)
+                      </SelectItem>
+                      <SelectItem value="text">
+                        Text Message (24h Window / QR Coexistence)
+                      </SelectItem>
+                      <SelectItem value="image">Image with Caption</SelectItem>
+                      <SelectItem value="document">PDF / Document (Invoice / Receipt)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {playType === 'template' && (
+                  <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-2 space-y-1">
+                        <Label className="text-xs">Template Name</Label>
+                        {templates.length > 0 ? (
+                          <Select
+                            value={playTemplateName}
+                            onValueChange={(v) => {
+                              if (!v) return;
+                              setPlayTemplateName(v);
+                              const found = templates.find((t) => t.name === v);
+                              if (found?.language) setPlayTemplateLang(found.language);
+                            }}
+                          >
+                            <SelectTrigger className="text-xs font-mono">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {templates.map((t) => (
+                                <SelectItem key={`${t.name}_${t.language}`} value={t.name}>
+                                  {t.name} ({t.language})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input
+                            value={playTemplateName}
+                            onChange={(e) => setPlayTemplateName(e.target.value)}
+                            placeholder="hello_world"
+                            className="font-mono text-xs"
+                          />
+                        )}
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Language</Label>
+                        <Input
+                          value={playTemplateLang}
+                          onChange={(e) => setPlayTemplateLang(e.target.value)}
+                          placeholder="en_US"
+                          className="font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs">
+                        Template Variables {'{{1}}, {{2}}'} (comma-separated)
+                      </Label>
+                      <Input
+                        value={playTemplateParams}
+                        onChange={(e) => setPlayTemplateParams(e.target.value)}
+                        placeholder="Rahul, ORD-9921"
+                        className="text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(playType === 'image' || playType === 'document') && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Public Media HTTPS URL</Label>
+                    <Input
+                      value={playMediaUrl}
+                      onChange={(e) => setPlayMediaUrl(e.target.value)}
+                      placeholder="https://your-cdn.com/invoice-104.pdf"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                )}
+
+                {playType !== 'template' && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">
+                      {playType === 'text' ? 'Message Text' : 'Caption (Optional)'}
+                    </Label>
+                    <Textarea
+                      rows={3}
+                      value={playText}
+                      onChange={(e) => setPlayText(e.target.value)}
+                      className="text-xs"
+                    />
+                  </div>
+                )}
+
+                <Button
+                  onClick={handleLiveTestSend}
+                  disabled={sendingTest}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl"
+                >
+                  {sendingTest ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Sending via /api/v1/messages...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="mr-2 h-4 w-4" />
+                      Send Live Test Request
+                    </>
+                  )}
+                </Button>
+
+                {testResponse && (
+                  <div className="rounded-xl border border-border bg-slate-950 p-3 text-xs text-slate-100">
+                    <div className="mb-2 flex items-center justify-between">
+                      <Badge
+                        className={
+                          testResponse.status >= 200 && testResponse.status < 300
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                            : 'bg-red-500/20 text-red-300 border-red-500/40'
+                        }
+                      >
+                        HTTP {testResponse.status}
+                      </Badge>
+                      <span className="text-[11px] text-slate-400">
+                        {testResponse.durationMs} ms
+                      </span>
+                    </div>
+                    <pre className="max-h-48 overflow-auto font-mono text-[11px] text-emerald-300">
+                      {JSON.stringify(testResponse.body, null, 2)}
+                    </pre>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Right: Copy-Paste Code Snippets */}
+            <Card className="lg:col-span-7 border-border shadow-xs flex flex-col">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Code2 className="h-4 w-4 text-blue-500" />
+                    Ready-to-Paste External Project Code
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Drop this snippet into your external app, website, CRM, or backend server.
+                  </CardDescription>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+                  {(['nodejs', 'curl', 'python', 'php'] as const).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setCodeLang(lang)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                        codeLang === lang
+                          ? 'bg-background text-foreground shadow-2xs'
+                          : 'text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      {lang === 'nodejs'
+                        ? 'Node.js'
+                        : lang === 'curl'
+                          ? 'cURL'
+                          : lang === 'python'
+                            ? 'Python'
+                            : 'PHP'}
+                    </button>
+                  ))}
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex-1 flex flex-col gap-4">
+                <div className="relative flex-1 rounded-xl bg-slate-950 p-4 text-slate-100 border border-slate-800">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(codeSnippet);
+                      setCopiedSnippet(true);
+                      toast.success('Code copied to clipboard!');
+                      setTimeout(() => setCopiedSnippet(false), 2000);
+                    }}
+                    className="absolute right-3 top-3 h-7 border-slate-700 bg-slate-900 text-xs text-slate-200 hover:bg-slate-800"
+                  >
+                    {copiedSnippet ? (
+                      <>
+                        <Check className="mr-1 h-3.5 w-3.5 text-emerald-400" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="mr-1 h-3.5 w-3.5" />
+                        Copy Code
+                      </>
+                    )}
+                  </Button>
+                  <pre className="overflow-x-auto pt-6 font-mono text-xs leading-relaxed text-emerald-300">
+                    {codeSnippet}
+                  </pre>
+                </div>
+
+                {/* How Dashboard Sync Works */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-border bg-muted/30 p-3.5 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-bold text-foreground flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      1. Auto CRM Sync
+                    </p>
+                    <p className="text-muted-foreground">
+                      Every phone number messaged via API automatically creates a Contact & appears live in your Shared Inbox.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-foreground flex items-center gap-1.5">
+                      <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
+                      2. Scoped & Isolated
+                    </p>
+                    <p className="text-muted-foreground">
+                      Keys are bound strictly to your workspace & approved WABA credentials, with rate limiting & IP allowlists.
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-foreground flex items-center gap-1.5">
+                      <Zap className="h-3.5 w-3.5 text-amber-500" />
+                      3. 2-Way Replies
+                    </p>
+                    <p className="text-muted-foreground">
+                      Customer replies show up in your CRM Inbox AND forward to your external server via signed Webhooks.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* ================= TAB 2: API KEYS MANAGEMENT ================= */}
+        <TabsContent value="keys" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base">Workspace API Keys</CardTitle>
+                <CardDescription className="text-xs">
+                  Keys authenticate external calls via <code className="text-xs">Authorization: Bearer wacrm_live_...</code> or <code className="text-xs">X-API-Key</code>. Plaintext secrets are never stored.
+                </CardDescription>
+              </div>
+              {canEditSettings && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setRevealedKey(null);
+                    setKeyName('');
+                    setCreateKeyOpen(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  New API Key
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              {keys.length === 0 ? (
+                <div className="py-10 text-center">
+                  <KeyRound className="mx-auto h-8 w-8 text-muted-foreground" />
+                  <p className="mt-2 text-sm font-medium">No API keys minted yet</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Create a scoped API key to connect your external app or backend.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {keys.map((k) => {
+                    const isRevoked = Boolean(k.revoked_at);
+                    const isExpired =
+                      !isRevoked &&
+                      Boolean(k.expires_at && new Date(k.expires_at).getTime() <= Date.now());
+                    return (
+                      <div
+                        key={k.id}
+                        className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`font-semibold text-sm ${
+                                isRevoked || isExpired
+                                  ? 'line-through text-muted-foreground'
+                                  : 'text-foreground'
+                              }`}
+                            >
+                              {k.name}
+                            </span>
+                            {isRevoked ? (
+                              <Badge variant="outline" className="text-[10px] text-red-400 border-red-500/30">
+                                Revoked
+                              </Badge>
+                            ) : isExpired ? (
+                              <Badge variant="outline" className="text-[10px] text-amber-400 border-amber-500/30">
+                                Expired
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px]">
+                                Active
+                              </Badge>
+                            )}
+                          </div>
+
+                          <p className="font-mono text-xs text-muted-foreground">
+                            {k.key_prefix}••••••••••••••••••••••••
+                          </p>
+
+                          <div className="flex flex-wrap gap-1">
+                            {k.scopes.map((s) => (
+                              <Badge key={s} variant="secondary" className="font-mono text-[10px]">
+                                {s}
+                              </Badge>
+                            ))}
+                            {k.allowed_ips && k.allowed_ips.length > 0 && (
+                              <Badge variant="outline" className="text-[10px] border-blue-500/40 text-blue-400">
+                                IP Lock: {k.allowed_ips.join(', ')}
+                              </Badge>
+                            )}
+                          </div>
+
+                          <p className="text-[11px] text-muted-foreground">
+                            Created {new Date(k.created_at).toLocaleDateString()} ·{' '}
+                            {k.last_used_at
+                              ? `Last used ${new Date(k.last_used_at).toLocaleString()}`
+                              : 'Never used yet'}
+                            {k.expires_at ? ` · Expires ${new Date(k.expires_at).toLocaleDateString()}` : ''}
+                          </p>
+                        </div>
+
+                        {!isRevoked && !isExpired && canEditSettings && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={revokingId === k.id}
+                            onClick={() => handleRevokeKey(k)}
+                            className="border-red-500/40 text-red-500 hover:bg-red-500/10"
+                          >
+                            {revokingId === k.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                Revoke
+                              </>
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ================= TAB 3: OUTGOING WEBHOOKS ================= */}
+        <TabsContent value="webhooks" className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base">Outgoing Event Webhooks</CardTitle>
+                <CardDescription className="text-xs">
+                  Receive real-time HTTPS POST callbacks in your external app when a customer replies or message delivery status changes (`sent` → `delivered` → `read`). Signed with <code className="text-xs">X-Wacrm-Signature</code> (HMAC-SHA256).
+                </CardDescription>
+              </div>
+              {canEditSettings && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setRevealedWhSecret(null);
+                    setWhUrl('');
+                    setCreateWhOpen(true);
+                  }}
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Add Webhook Endpoint
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              {webhooks.length === 0 ? (
+                <div className="py-10 text-center">
+                  <Globe className="mx-auto h-8 w-8 text-muted-foreground" />
+                  <p className="mt-2 text-sm font-medium">No webhook endpoints registered</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Register your server URL (e.g. <code className="text-xs">https://api.yoursite.com/webhooks/whatsapp</code>) to receive inbound replies & read receipts.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {webhooks.map((wh) => (
+                    <div
+                      key={wh.id}
+                      className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs sm:text-sm font-semibold break-all">
+                            {wh.url}
+                          </span>
+                          <Badge
+                            className={
+                              wh.is_active
+                                ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px]'
+                                : 'bg-muted text-muted-foreground text-[10px]'
+                            }
+                          >
+                            {wh.is_active ? 'Active' : 'Paused'}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {wh.events.map((ev) => (
+                            <Badge key={ev} variant="secondary" className="font-mono text-[10px]">
+                              {ev}
+                            </Badge>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          {wh.last_delivery_at
+                            ? `Last delivered ${new Date(wh.last_delivery_at).toLocaleString()}`
+                            : 'No deliveries yet'}
+                          {wh.failure_count > 0 ? ` · ${wh.failure_count} consecutive failures` : ''}
+                        </p>
+                      </div>
+
+                      {canEditSettings && (
+                        <div className="flex items-center gap-2.5">
+                          <Switch
+                            checked={wh.is_active}
+                            onCheckedChange={(checked) => handleToggleWebhook(wh, checked)}
+                          />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pingingWhId === wh.id}
+                            onClick={() => handlePingWebhook(wh)}
+                            className="text-xs"
+                          >
+                            {pingingWhId === wh.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <>
+                                <Send className="mr-1 h-3.5 w-3.5" />
+                                Test Ping
+                              </>
+                            )}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleDeleteWebhook(wh)}
+                            className="border-red-500/40 text-red-500 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ================= TAB 4: LIVE API REQUEST LOGS ================= */}
+        <TabsContent value="logs">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base">Recent External API Activity</CardTitle>
+                <CardDescription className="text-xs">
+                  Real-time audit trail of requests made using your workspace API keys.
+                </CardDescription>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void loadAll()}>
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                Refresh Logs
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {logs.length === 0 ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  No external API requests logged yet. Fire a test call from the Playground tab!
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-border text-muted-foreground">
+                      <tr>
+                        <th className="py-2.5 pr-4 font-semibold">Timestamp</th>
+                        <th className="py-2.5 pr-4 font-semibold">Endpoint</th>
+                        <th className="py-2.5 pr-4 font-semibold">Status</th>
+                        <th className="py-2.5 pr-4 font-semibold">Target / Type</th>
+                        <th className="py-2.5 pr-4 font-semibold">API Key</th>
+                        <th className="py-2.5 font-semibold">Latency</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {logs.map((l) => (
+                        <tr key={l.id}>
+                          <td className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground">
+                            {new Date(l.created_at).toLocaleString()}
+                          </td>
+                          <td className="py-2.5 pr-4 font-mono">
+                            <span className="font-bold text-foreground">{l.method}</span>{' '}
+                            {l.endpoint}
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            <Badge
+                              className={
+                                l.status >= 200 && l.status < 300
+                                  ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px]'
+                                  : 'bg-red-500/15 text-red-500 border-red-500/30 text-[10px]'
+                              }
+                            >
+                              {l.status}
+                            </Badge>
+                          </td>
+                          <td className="py-2.5 pr-4 font-mono text-muted-foreground">
+                            {l.to ? `${l.to} (${l.message_type || 'msg'})` : l.message_type || '—'}
+                            {l.error && (
+                              <span className="block text-[11px] text-red-400">{l.error}</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-4">{l.key_name || 'API Key'}</td>
+                          <td className="py-2.5 text-muted-foreground">
+                            {l.duration_ms != null ? `${l.duration_ms}ms` : '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ================= TAB 5: REST ENDPOINTS REFERENCE ================= */}
+        <TabsContent value="reference">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">REST API v1 Endpoints Reference</CardTitle>
+              <CardDescription className="text-xs">
+                Base URL: <code className="font-mono text-foreground">{baseUrl}/api/v1</code> · Pass your key via{' '}
+                <code className="font-mono">Authorization: Bearer wacrm_live_...</code> or{' '}
+                <code className="font-mono">X-API-Key: wacrm_live_...</code>
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              {[
+                {
+                  method: 'GET',
+                  path: '/api/v1/me',
+                  scope: 'none',
+                  desc: 'Verify API key health, bound workspace ID/name, and granted scopes.',
+                },
+                {
+                  method: 'POST',
+                  path: '/api/v1/messages',
+                  scope: 'messages:send',
+                  desc: 'Send single WhatsApp message (Template, Text, Image, Video, Document, Audio, or Interactive Buttons) to any E.164 phone number and sync into Shared Inbox.',
+                },
+                {
+                  method: 'POST',
+                  path: '/api/v1/broadcasts',
+                  scope: 'broadcasts:send',
+                  desc: 'Trigger bulk Meta-approved template broadcast (up to 1,000 recipients per request) with per-recipient dynamic variables.',
+                },
+                {
+                  method: 'GET',
+                  path: '/api/v1/broadcasts/{id}',
+                  scope: 'broadcasts:send',
+                  desc: 'Poll live sent, delivered, read, replied, and failed counters for an API broadcast.',
+                },
+                {
+                  method: 'GET / POST',
+                  path: '/api/v1/contacts',
+                  scope: 'contacts:read / contacts:write',
+                  desc: 'List CRM contacts or create/upsert leads with tags directly from external forms/CRMs.',
+                },
+                {
+                  method: 'GET',
+                  path: '/api/v1/conversations',
+                  scope: 'conversations:read',
+                  desc: 'Fetch conversation threads and read message history.',
+                },
+                {
+                  method: 'GET / POST',
+                  path: '/api/v1/webhooks',
+                  scope: 'webhooks:manage',
+                  desc: 'Programmatically register HTTPS webhook receivers for inbound replies and delivery receipts.',
+                },
+              ].map((ep) => (
+                <div
+                  key={ep.path}
+                  className="flex flex-col gap-1.5 rounded-xl border border-border p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] font-bold">
+                        {ep.method}
+                      </Badge>
+                      <code className="font-mono font-semibold text-foreground">{ep.path}</code>
+                    </div>
+                    <p className="text-muted-foreground">{ep.desc}</p>
+                  </div>
+                  <Badge variant="secondary" className="self-start sm:self-center font-mono text-[10px]">
+                    Scope: {ep.scope}
+                  </Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* ================= DIALOG: GENERATE API KEY ================= */}
+      <Dialog
+        open={createKeyOpen}
+        onOpenChange={(open) => {
+          setCreateKeyOpen(open);
+          if (!open) setRevealedKey(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {revealedKey ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Copy Your New Secret API Key</DialogTitle>
+                <DialogDescription>
+                  Save this key securely in your external server&apos;s <code className="text-xs">.env</code> file. For your security, we only store its SHA-256 hash and cannot display it again.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2 py-2">
+                <Label className="text-xs">Secret Key (Auto-filled into Playground)</Label>
+                <div className="flex gap-2">
+                  <Input readOnly value={revealedKey} className="font-mono text-xs" />
+                  <Button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(revealedKey);
+                      toast.success('API Key copied!');
+                    }}
+                  >
+                    <Copy className="mr-1.5 h-4 w-4" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => setCreateKeyOpen(false)}>Done</Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Generate External Integration API Key</DialogTitle>
+                <DialogDescription>
+                  Grant granular permissions and optional IP restrictions for your external project.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Project / Integration Name</Label>
+                  <Input
+                    placeholder="e.g. E-Commerce OTP Server / ERP Billing"
+                    value={keyName}
+                    onChange={(e) => setKeyName(e.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">Permissions (Scopes)</Label>
+                  <div className="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 max-h-52 overflow-y-auto">
+                    {API_SCOPES.map((scope) => (
+                      <label key={scope} className="flex items-start gap-2.5 cursor-pointer text-xs">
+                        <Checkbox
+                          checked={keyScopes.includes(scope)}
+                          onCheckedChange={(c) =>
+                            setKeyScopes((prev) =>
+                              c === true ? [...prev, scope] : prev.filter((s) => s !== scope)
+                            )
+                          }
+                          className="mt-0.5"
+                        />
+                        <div>
+                          <span className="font-mono font-semibold block">{scope}</span>
+                          <span className="text-muted-foreground">{SCOPE_DESCRIPTIONS[scope]}</span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Allowed Server IPs (Optional)</Label>
+                    <Input
+                      placeholder="e.g. 203.0.113.10, 198.51.100.4"
+                      value={allowedIpsRaw}
+                      onChange={(e) => setAllowedIpsRaw(e.target.value)}
+                      className="font-mono text-xs"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Leave empty to allow requests from any server IP.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Key Expiration</Label>
+                    <Select value={expiryDays} onValueChange={(v) => v && setExpiryDays(v)}>
+                      <SelectTrigger className="text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="never">Never expires</SelectItem>
+                        <SelectItem value="30">30 days</SelectItem>
+                        <SelectItem value="90">90 days</SelectItem>
+                        <SelectItem value="365">1 year</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCreateKeyOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleCreateKey} disabled={creatingKey}>
+                  {creatingKey ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Generate Secret Key
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ================= DIALOG: REGISTER WEBHOOK ================= */}
+      <Dialog
+        open={createWhOpen}
+        onOpenChange={(open) => {
+          setCreateWhOpen(open);
+          if (!open) setRevealedWhSecret(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {revealedWhSecret ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>Copy Webhook Signing Secret</DialogTitle>
+                <DialogDescription>
+                  Use this secret to verify the <code className="text-xs">X-Wacrm-Signature</code> HMAC-SHA256 header on incoming webhook deliveries. Shown once!
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex gap-2 py-2">
+                <Input readOnly value={revealedWhSecret} className="font-mono text-xs" />
+                <Button
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(revealedWhSecret);
+                    toast.success('Signing secret copied!');
+                  }}
+                >
+                  <Copy className="mr-1.5 h-4 w-4" />
+                  Copy
+                </Button>
+              </div>
+              <DialogFooter>
+                <Button onClick={() => setCreateWhOpen(false)}>Done</Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>Register Outgoing Webhook</DialogTitle>
+                <DialogDescription>
+                  We will send signed HTTPS POST JSON events to your URL whenever subscribed events occur.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-1">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Destination HTTPS URL</Label>
+                  <Input
+                    placeholder="https://api.yourproject.com/webhooks/whatsapp"
+                    value={whUrl}
+                    onChange={(e) => setWhUrl(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">Events to Subscribe</Label>
+                  <div className="space-y-2 rounded-xl border border-border p-3">
+                    {WEBHOOK_EVENTS.map((ev) => (
+                      <label key={ev} className="flex items-start gap-2.5 cursor-pointer text-xs">
+                        <Checkbox
+                          checked={whEvents.includes(ev)}
+                          onCheckedChange={(c) =>
+                            setWhEvents((prev) =>
+                              c === true ? [...prev, ev] : prev.filter((x) => x !== ev)
+                            )
+                          }
+                          className="mt-0.5"
+                        />
+                        <div>
+                          <span className="font-mono font-semibold block">{ev}</span>
+                          <span className="text-muted-foreground">
+                            {WEBHOOK_EVENT_DESCRIPTIONS[ev]}
+                          </span>
+                        </div>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setCreateWhOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={handleCreateWebhook} disabled={creatingWh}>
+                  {creatingWh ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                  Register Endpoint
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

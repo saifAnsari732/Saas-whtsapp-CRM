@@ -1,24 +1,12 @@
 // ============================================================
-// /api/account/api-keys
+// /api/account/api-keys — Firebase Firestore backed
 //
-//   GET  — list this account's API keys (safe columns only).
-//   POST — mint a new key.
-//
-// These are the *dashboard* endpoints for managing keys, so they
-// authenticate the normal way (cookie session) and go through the
-// RLS client. Listing is open to any member (viewer+) — the roster
-// is not secret; the secret (the key itself) is never in it. Minting
-// is admin+ (a key hands out capabilities), enforced by both
-// `requireRole('admin')` here and the `api_keys_insert` RLS policy.
-//
-// IMPORTANT: the plaintext key is returned exactly ONCE, in the POST
-// response. We persist only its SHA-256 hash, so neither GET nor any
-// future endpoint can resurface it — same one-time-reveal contract
-// as invite links. If the admin loses it, they revoke and re-issue.
+//   GET  — list this account's API keys (safe columns only, never hash).
+//   POST — mint a new API key (plaintext returned ONCE).
 // ============================================================
 
 import { NextResponse } from 'next/server';
-
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import {
   getCurrentAccount,
   requireRole,
@@ -32,37 +20,43 @@ import {
   RATE_LIMITS,
 } from '@/lib/rate-limit';
 
-const MAX_NAME_LEN = 80;
-// Hard ceiling on caller-supplied expiry (1 year), mirroring the
-// invite-link clamp. NULL/absent = never expires.
-const MAX_EXPIRY_DAYS = 365;
+export const dynamic = 'force-dynamic';
 
-// Columns safe to expose. `key_hash` is deliberately excluded — it
-// never leaves the server.
-const SAFE_COLUMNS =
-  'id, name, key_prefix, scopes, last_used_at, expires_at, revoked_at, created_at';
+const MAX_NAME_LEN = 80;
+const MAX_EXPIRY_DAYS = 365;
 
 export async function GET() {
   try {
-    // Any member can view the roster (RLS allows it); we just need a
-    // resolved account context.
     const ctx = await getCurrentAccount();
+    const db = getAdminDb();
 
-    const { data, error } = await ctx.supabase
-      .from('api_keys')
-      .select(SAFE_COLUMNS)
-      .eq('account_id', ctx.accountId)
-      .order('created_at', { ascending: false });
+    const snap = await db
+      .collection('api_keys')
+      .where('account_id', '==', ctx.accountId)
+      .get();
 
-    if (error) {
-      console.error('[GET /api/account/api-keys] fetch error:', error);
-      return NextResponse.json(
-        { error: 'Failed to load API keys' },
-        { status: 500 }
-      );
-    }
+    const keys = snap.docs.map((doc) => {
+      const d = doc.data();
+      return {
+        id: doc.id,
+        name: d.name || 'API Key',
+        key_prefix: d.key_prefix || 'wacrm_live_****',
+        scopes: Array.isArray(d.scopes) ? d.scopes : [],
+        allowed_ips: Array.isArray(d.allowed_ips) ? d.allowed_ips : [],
+        last_used_at: d.last_used_at ?? null,
+        expires_at: d.expires_at ?? null,
+        revoked_at: d.revoked_at ?? null,
+        created_at: d.created_at || new Date().toISOString(),
+      };
+    });
 
-    return NextResponse.json({ keys: data ?? [] });
+    keys.sort((a, b) => {
+      const tA = new Date(a.created_at).getTime();
+      const tB = new Date(b.created_at).getTime();
+      return tB - tA;
+    });
+
+    return NextResponse.json({ keys });
   } catch (err) {
     return toErrorResponse(err);
   }
@@ -82,6 +76,7 @@ export async function POST(request: Request) {
       name?: unknown;
       scopes?: unknown;
       expiresInDays?: unknown;
+      allowedIps?: unknown;
     } | null;
 
     const rawName = typeof body?.name === 'string' ? body.name.trim() : '';
@@ -98,8 +93,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Scopes default to none if omitted — that yields a key that can
-    // only call the scope-free endpoints (e.g. GET /api/v1/me).
     const scopes = normalizeScopes(body?.scopes ?? []);
     if (scopes === null) {
       return NextResponse.json(
@@ -107,6 +100,13 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    const allowedIps = Array.isArray(body?.allowedIps)
+      ? body.allowedIps
+          .filter((ip): ip is string => typeof ip === 'string')
+          .map((ip) => ip.trim())
+          .filter(Boolean)
+      : [];
 
     let expiresAt: string | null = null;
     const rawExpiry = body?.expiresInDays;
@@ -122,32 +122,52 @@ export async function POST(request: Request) {
     }
 
     const { plaintext, hash, prefix } = generateApiKey();
+    const keyId = `key_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const nowIso = new Date().toISOString();
 
-    const { data, error } = await ctx.supabase
-      .from('api_keys')
-      .insert({
-        account_id: ctx.accountId,
-        created_by: ctx.userId,
-        name: rawName,
-        key_prefix: prefix,
-        key_hash: hash,
-        scopes,
-        expires_at: expiresAt,
-      })
-      .select(SAFE_COLUMNS)
-      .single();
+    const db = getAdminDb();
 
-    if (error || !data) {
-      console.error('[POST /api/account/api-keys] insert error:', error);
-      return NextResponse.json(
-        { error: 'Failed to create API key' },
-        { status: 500 }
-      );
-    }
+    const fullDoc = cleanForFirestore({
+      id: keyId,
+      account_id: ctx.accountId,
+      accountId: ctx.accountId,
+      created_by: ctx.userId,
+      name: rawName,
+      key_prefix: prefix,
+      key_hash: hash,
+      scopes,
+      allowed_ips: allowedIps,
+      last_used_at: null,
+      expires_at: expiresAt,
+      revoked_at: null,
+      created_at: nowIso,
+    });
+
+    // Save both primary record & O(1) hash lookup index atomically
+    const batch = db.batch();
+    batch.set(db.collection('api_keys').doc(keyId), fullDoc);
+    batch.set(db.collection('api_key_hashes').doc(hash), {
+      key_id: keyId,
+      account_id: ctx.accountId,
+      created_at: nowIso,
+    });
+    await batch.commit();
+
+    const safeData = {
+      id: keyId,
+      name: rawName,
+      key_prefix: prefix,
+      scopes,
+      allowed_ips: allowedIps,
+      last_used_at: null,
+      expires_at: expiresAt,
+      revoked_at: null,
+      created_at: nowIso,
+    };
 
     return NextResponse.json(
       {
-        key: data,
+        key: safeData,
         // Plaintext — shown to the admin exactly once.
         plaintext,
       },

@@ -2,19 +2,19 @@
 // GET    /api/v1/webhooks/{id} — read an endpoint   (webhooks:manage)
 // PATCH  /api/v1/webhooks/{id} — update url/events/is_active
 // DELETE /api/v1/webhooks/{id} — remove an endpoint
-//
-// All account-scoped: a foreign id → 404 (never 403). The signing
-// secret is never returned here — it's shown once at creation only.
+// Backed by Firebase Firestore: `accounts/{accountId}/webhook_endpoints/{id}`
 // ============================================================
 
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { normalizeEvents } from '@/lib/webhooks/events';
 import {
-  WEBHOOK_PUBLIC_COLUMNS,
   serializeWebhookEndpoint,
   normalizeWebhookUrl,
 } from '@/lib/webhooks/endpoints';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
@@ -24,20 +24,22 @@ export async function GET(
     const ctx = await requireApiKey(request, 'webhooks:manage');
     const { id } = await params;
 
-    const { data, error } = await ctx.supabase
-      .from('webhook_endpoints')
-      .select(WEBHOOK_PUBLIC_COLUMNS)
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .maybeSingle();
+    const db = getAdminDb();
+    const doc = await db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('webhook_endpoints')
+      .doc(id)
+      .get();
 
-    if (error) {
-      console.error('[api/v1/webhooks] read error:', error);
-      return fail('internal', 'Failed to read webhook', 500);
-    }
-    if (!data) return fail('not_found', 'Webhook not found', 404);
+    if (!doc.exists) return fail('not_found', 'Webhook not found', 404);
 
-    return ok(serializeWebhookEndpoint(data as Record<string, unknown>));
+    return ok(
+      serializeWebhookEndpoint({ id: doc.id, ...doc.data() } as Record<
+        string,
+        unknown
+      >)
+    );
   } catch (err) {
     return toApiErrorResponse(err);
   }
@@ -86,8 +88,6 @@ export async function PATCH(
         return fail('bad_request', "'is_active' must be a boolean", 400);
       }
       updates.is_active = body.is_active;
-      // Re-enabling a disabled endpoint clears its failure streak so it
-      // isn't instantly re-disabled by a single stale failure.
       if (body.is_active === true) updates.failure_count = 0;
     }
 
@@ -95,23 +95,26 @@ export async function PATCH(
       return fail('bad_request', 'No updatable fields provided', 400);
     }
 
-    // Scope the update by account_id so a foreign id touches nothing;
-    // the returned row (null when unmatched) drives the 404.
-    const { data, error } = await ctx.supabase
-      .from('webhook_endpoints')
-      .update(updates)
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .select(WEBHOOK_PUBLIC_COLUMNS)
-      .maybeSingle();
+    const db = getAdminDb();
+    const ref = db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('webhook_endpoints')
+      .doc(id);
 
-    if (error) {
-      console.error('[api/v1/webhooks] update error:', error);
-      return fail('internal', 'Failed to update webhook', 500);
-    }
-    if (!data) return fail('not_found', 'Webhook not found', 404);
+    const existing = await ref.get();
+    if (!existing.exists) return fail('not_found', 'Webhook not found', 404);
 
-    return ok(serializeWebhookEndpoint(data as Record<string, unknown>));
+    updates.updated_at = new Date().toISOString();
+    await ref.set(cleanForFirestore(updates), { merge: true });
+
+    const updated = await ref.get();
+    return ok(
+      serializeWebhookEndpoint({
+        id: updated.id,
+        ...updated.data(),
+      } as Record<string, unknown>)
+    );
   } catch (err) {
     return toApiErrorResponse(err);
   }
@@ -125,21 +128,18 @@ export async function DELETE(
     const ctx = await requireApiKey(request, 'webhooks:manage');
     const { id } = await params;
 
-    const { data, error } = await ctx.supabase
-      .from('webhook_endpoints')
-      .delete()
-      .eq('id', id)
-      .eq('account_id', ctx.accountId)
-      .select('id')
-      .maybeSingle();
+    const db = getAdminDb();
+    const ref = db
+      .collection('accounts')
+      .doc(ctx.accountId)
+      .collection('webhook_endpoints')
+      .doc(id);
 
-    if (error) {
-      console.error('[api/v1/webhooks] delete error:', error);
-      return fail('internal', 'Failed to delete webhook', 500);
-    }
-    if (!data) return fail('not_found', 'Webhook not found', 404);
+    const existing = await ref.get();
+    if (!existing.exists) return fail('not_found', 'Webhook not found', 404);
 
-    return ok({ id: data.id, deleted: true });
+    await ref.delete();
+    return ok({ id, deleted: true });
   } catch (err) {
     return toApiErrorResponse(err);
   }
