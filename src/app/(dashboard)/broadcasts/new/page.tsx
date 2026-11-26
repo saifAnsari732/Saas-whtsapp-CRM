@@ -205,7 +205,17 @@ function NewBroadcastPageInner() {
         const approvedTemplates = loadedTemplates.filter(
           (t) => !t.status || (t.status || '').toUpperCase() === 'APPROVED' || (t.status || '').toLowerCase() === 'approved'
         );
-        const data = approvedTemplates.length > 0 ? approvedTemplates : loadedTemplates;
+        const rawList = approvedTemplates.length > 0 ? approvedTemplates : loadedTemplates;
+        // Deduplicate templates by id and by name+language to prevent duplicate React keys
+        const seenIds = new Set<string>();
+        const data: MessageTemplate[] = [];
+        for (const tmpl of rawList) {
+          const uniqueIdentifier = tmpl.id || `${tmpl.name}_${tmpl.language || 'en'}`;
+          if (!seenIds.has(uniqueIdentifier)) {
+            seenIds.add(uniqueIdentifier);
+            data.push({ ...tmpl, id: uniqueIdentifier });
+          }
+        }
         setTemplates(data);
         
         const resendId = searchParams.get('resend_id');
@@ -1089,11 +1099,12 @@ function NewBroadcastPageInner() {
                     {templates.length === 0 && !isLoadingTemplates && (
                       <SelectItem value="none" disabled>No approved templates found</SelectItem>
                     )}
-                    {templates.map(t => {
+                    {templates.map((t, idx) => {
                       const hType = (t.header_type || (t as any).headerType || '').toLowerCase();
                       const formatBadge = hType === 'video' ? '🎬 Video / Reels' : hType === 'image' ? '🖼️ Image' : hType === 'document' ? '📄 Doc' : '📝 Text';
+                      const itemKey = t.id ? `${t.id}_${idx}` : `tmpl_${t.name}_${t.language || 'en'}_${idx}`;
                       return (
-                        <SelectItem key={t.id} value={t.id} className="text-xs">
+                        <SelectItem key={itemKey} value={t.id} className="text-xs">
                           <span className="font-semibold text-slate-900 dark:text-white">{t.name}</span>
                           <span className="text-muted-foreground ml-1.5 text-[11px]">({t.category || 'Utility'}) — {t.language || 'en'}</span>
                           <span className={cn(
