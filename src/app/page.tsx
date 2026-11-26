@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/firebase/session";
 import { redirect } from "next/navigation";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -17,10 +17,7 @@ import CustomCursor from "@/components/landing/CustomCursor";
 import WhatsAppFloatingButton from "@/components/landing/WhatsAppFloatingButton";
 
 export default async function LandingPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (user) {
     redirect("/dashboard");

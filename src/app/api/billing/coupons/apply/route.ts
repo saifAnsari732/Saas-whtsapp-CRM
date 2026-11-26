@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getFirebaseUser } from '@/lib/firebase/auth-helper';
 import { getAdminDb } from '@/lib/firebase/admin';
 
 const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {
@@ -22,8 +22,7 @@ const FALLBACK_COUPONS: Record<string, { code: string; discount_type: 'percentag
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getFirebaseUser(request as any);
 
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

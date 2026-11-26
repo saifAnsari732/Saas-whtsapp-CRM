@@ -1,6 +1,5 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import fs from 'fs';
 
@@ -11,7 +10,6 @@ export async function GET(req: Request, { params }: { params: Promise<{ jid: str
     const { userId, accountId } = await getCoexistenceUser(req);
     const user = { id: userId };
     const effectiveAccountId = accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
-    const supabase = await createClient();
 
     const { jid } = await params;
     const decodedJid = decodeURIComponent(jid);

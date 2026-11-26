@@ -1,4 +1,4 @@
-import { SupabaseClient } from '@supabase/supabase-js'
+import { SupabaseClient } from '@/lib/supabase'
 import { TemplatePerformanceData, BroadcastAnalyticsData } from './types'
 
 export async function loadTemplatePerformance(db: SupabaseClient): Promise<TemplatePerformanceData> {

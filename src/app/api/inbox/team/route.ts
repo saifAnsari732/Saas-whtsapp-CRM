@@ -1,48 +1,35 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
-import { createClient } from '@/lib/supabase/server';
+import { getAdminDb } from '@/lib/firebase/admin';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
-    const admin = createAdminClient();
-    let accountId: string | undefined;
+    const fbContext = await getAccountContext(request as any);
+    const accountId = fbContext?.accountId;
 
-    try {
-      const fbContext = await getAccountContext(request as any);
-      if (fbContext?.accountId) {
-        accountId = fbContext.accountId;
-      }
-    } catch {}
-
-    if (!accountId) {
-      try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: profile } = await admin
-            .from('profiles')
-            .select('account_id')
-            .eq('user_id', user.id)
-            .maybeSingle();
-          if (profile?.account_id) accountId = profile.account_id;
-        }
-      } catch {}
-    }
-
-    let query = admin.from('profiles').select('*').order('full_name');
+    const db = getAdminDb();
+    let query: any = db.collection('users');
     if (accountId) {
-      query = query.eq('account_id', accountId);
+      query = query.where('accountId', '==', accountId);
     }
 
-    const { data, error } = await query;
-    if (error) {
-      return NextResponse.json({ profiles: [] });
-    }
+    const snap = await query.limit(100).get().catch(() => ({ docs: [] }));
+    const profiles = snap.docs.map((d: any) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        user_id: d.id,
+        full_name: data.displayName || data.fullName || data.full_name || data.email,
+        email: data.email,
+        role: data.role || data.accountRole || 'agent',
+        avatar_url: data.avatarUrl || data.avatar_url || null,
+        account_id: data.accountId || data.account_id || accountId,
+      };
+    });
 
-    return NextResponse.json({ profiles: data || [] });
+    return NextResponse.json({ profiles });
   } catch {
     return NextResponse.json({ profiles: [] });
   }

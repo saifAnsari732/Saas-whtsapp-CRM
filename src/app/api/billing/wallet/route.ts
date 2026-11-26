@@ -1,72 +1,47 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
+import { getAdminDb } from '@/lib/firebase/admin';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const supabase = await createClient();
-
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user || !accCtx.accountId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get current account ID from the user's active account context
-    // Fetching the user's account membership
-    const { data: membership, error: membershipError } = await supabase
-      .from('account_members')
-      .select('account_id')
-      .eq('user_id', user.id)
-      .limit(1)
-      .single();
+    const accountId = accCtx.accountId;
+    const db = getAdminDb();
 
-    if (membershipError || !membership) {
-      return NextResponse.json({ error: 'No active account found' }, { status: 404 });
+    const walletRef = db.collection('accounts').doc(accountId).collection('wallet').doc('data');
+    const walletDoc = await walletRef.get();
+
+    let wallet = walletDoc.exists ? walletDoc.data() : null;
+    if (!wallet) {
+      wallet = {
+        account_id: accountId,
+        balance: 0.00,
+        low_balance_alert: 100.00,
+        currency: 'INR',
+        updated_at: new Date().toISOString()
+      };
+      await walletRef.set(wallet);
     }
 
-    const accountId = membership.account_id;
+    const txSnap = await db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('wallet_transactions')
+      .orderBy('created_at', 'desc')
+      .limit(50)
+      .get()
+      .catch(() => ({ docs: [] } as any));
 
-    // Fetch the wallet
-    let { data: wallet, error: walletError } = await supabase
-      .from('wallets')
-      .select('*')
-      .eq('account_id', accountId)
-      .single();
+    const transactions = txSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
 
-    // If wallet doesn't exist, create it on the fly (lazy initialization)
-    if (walletError && walletError.code === 'PGRST116') {
-      const { data: newWallet, error: insertError } = await supabase
-        .from('wallets')
-        .insert({ account_id: accountId, balance: 0.00, low_balance_alert: 100.00 })
-        .select()
-        .single();
-        
-      if (insertError) {
-        console.error('Error creating wallet:', insertError);
-        return NextResponse.json({ error: 'Failed to initialize wallet' }, { status: 500 });
-      }
-      wallet = newWallet;
-    } else if (walletError) {
-      console.error('Error fetching wallet:', walletError);
-      return NextResponse.json({ error: 'Failed to fetch wallet' }, { status: 500 });
-    }
-
-    // Fetch transactions
-    const { data: transactions, error: txError } = await supabase
-      .from('wallet_transactions')
-      .select('*')
-      .eq('account_id', accountId)
-      .order('created_at', { ascending: false })
-      .limit(50);
-
-    if (txError) {
-      console.error('Error fetching transactions:', txError);
-      // Don't fail the whole request if only TX fetch fails
-    }
-
-    return NextResponse.json({ 
-      success: true, 
+    return NextResponse.json({
+      success: true,
       wallet,
-      transactions: transactions || []
+      transactions
     });
   } catch (error: any) {
     console.error('Wallet GET Error:', error);
@@ -76,10 +51,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
-    const supabase = await createClient();
-
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user || !accCtx.accountId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -90,28 +63,12 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Invalid alert value' }, { status: 400 });
     }
 
-    // Get the account ID for the user
-    const { data: member } = await supabase
-      .from('profiles')
-      .select('account_id')
-      .eq('user_id', user.id)
-      .limit(1)
-      .single();
+    const db = getAdminDb();
+    const walletRef = db.collection('accounts').doc(accCtx.accountId).collection('wallet').doc('data');
+    await walletRef.set({ low_balance_alert: Number(low_balance_alert), updated_at: new Date().toISOString() }, { merge: true });
 
-    if (!member) {
-      return NextResponse.json({ error: 'No active account found' }, { status: 404 });
-    }
-
-    const { data: updatedWallet, error } = await supabase
-      .from('wallets')
-      .update({ low_balance_alert: Number(low_balance_alert) })
-      .eq('account_id', member.account_id)
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    return NextResponse.json({ success: true, wallet: updatedWallet });
+    const updatedDoc = await walletRef.get();
+    return NextResponse.json({ success: true, wallet: updatedDoc.data() });
   } catch (error: any) {
     console.error('Wallet PATCH Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

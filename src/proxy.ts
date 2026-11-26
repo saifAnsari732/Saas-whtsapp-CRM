@@ -40,13 +40,12 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Check session cookie or Authorization header or Supabase auth token
+  // Check session cookie or Authorization header
   const sessionCookie = req.cookies.get('__session')?.value;
   const authHeader = req.headers.get('authorization');
   const hasBearer = authHeader && authHeader.startsWith('Bearer ');
-  const hasSupabaseCookie = Array.from(req.cookies.getAll()).some(c => c.name.includes('-auth-token'));
 
-  if (!sessionCookie && !hasBearer && !hasSupabaseCookie) {
+  if (!sessionCookie && !hasBearer) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

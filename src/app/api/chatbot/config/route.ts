@@ -1,24 +1,17 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { getChatbotConfig, saveChatbotConfig, getFollowUpQueue } from '@/lib/chatbot/storage';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
+    const accCtx = await getAccountContext(req as any);
+    if (!accCtx?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('account_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    const accountId = profile?.account_id || user.id;
-    const config = await getChatbotConfig(accountId, user.id);
+    const accountId = accCtx.accountId || accCtx.user.uid;
+    const userId = accCtx.user.uid;
+    const config = await getChatbotConfig(accountId, userId);
     const queue = getFollowUpQueue(accountId);
 
     return NextResponse.json({
@@ -39,23 +32,16 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
+    const accCtx = await getAccountContext(req as any);
+    if (!accCtx?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('account_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    const accountId = profile?.account_id || user.id;
+    const accountId = accCtx.accountId || accCtx.user.uid;
+    const userId = accCtx.user.uid;
     const body = await req.json();
 
-    const updated = await saveChatbotConfig(accountId, user.id, body);
+    const updated = await saveChatbotConfig(accountId, userId, body);
 
     return NextResponse.json({
       success: true,

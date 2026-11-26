@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminDb } from '@/lib/firebase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,18 +12,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ reactions: [] });
     }
 
-    const admin = createAdminClient();
-    const { data, error } = await admin
-      .from('message_reactions')
-      .select('*')
-      .eq('conversation_id', conversationId);
+    const db = getAdminDb();
+    const snap = await db
+      .collectionGroup('reactions')
+      .where('conversation_id', '==', conversationId)
+      .limit(50)
+      .get()
+      .catch(() => ({ docs: [] } as any));
 
-    if (error) {
-      // Table might not exist or empty in some environments
-      return NextResponse.json({ reactions: [] });
-    }
-
-    return NextResponse.json({ reactions: data || [] });
+    const reactions = snap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+    return NextResponse.json({ reactions });
   } catch {
     return NextResponse.json({ reactions: [] });
   }

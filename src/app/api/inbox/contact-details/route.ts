@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
 
 export const dynamic = 'force-dynamic';
@@ -13,41 +13,41 @@ export async function GET(request: Request) {
       return NextResponse.json({ deals: [], notes: [], tags: [], allTags: [] });
     }
 
-    const admin = createAdminClient();
+    const accCtx = await getAccountContext(request as any);
+    const accountId = accCtx?.accountId;
+    const db = getAdminDb();
 
-    const [dealsRes, notesRes, tagsRes, allTagsRes] = await Promise.all([
-      admin
-        .from('deals')
-        .select('*, stage:pipeline_stages(*)')
-        .eq('contact_id', contactId)
-        .order('created_at', { ascending: false }),
-      admin
-        .from('contact_notes')
-        .select('*')
-        .eq('contact_id', contactId)
-        .order('created_at', { ascending: false }),
-      admin
-        .from('contact_tags')
-        .select('id, tag_id, tags(*)')
-        .eq('contact_id', contactId),
-      admin
-        .from('tags')
-        .select('*')
-        .order('name'),
-    ]);
+    let deals: any[] = [];
+    let notes: any[] = [];
+    let tags: any[] = [];
+    let allTags: any[] = [];
 
-    const mappedTags = (tagsRes.data || [])
-      .filter((ct: any) => ct.tags)
-      .map((ct: any) => ({
-        ...ct.tags,
-        contact_tag_id: ct.id,
-      }));
+    if (accountId) {
+      const accRef = db.collection('accounts').doc(accountId);
+      const [dealsSnap, notesSnap, allTagsSnap] = await Promise.all([
+        accRef.collection('deals').where('contact_id', '==', contactId).get().catch(() => ({ docs: [] } as any)),
+        accRef.collection('contact_notes').where('contact_id', '==', contactId).get().catch(() => ({ docs: [] } as any)),
+        accRef.collection('tags').get().catch(() => ({ docs: [] } as any)),
+      ]);
+
+      deals = dealsSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+      notes = notesSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+      allTags = allTagsSnap.docs.map((d: any) => ({ id: d.id, ...d.data() }));
+
+      // Contact tags
+      const contactDoc = await accRef.collection('contacts').doc(contactId).get().catch(() => null);
+      if (contactDoc && contactDoc.exists) {
+        const cData = contactDoc.data() || {};
+        const tagIds = Array.isArray(cData.tags) ? cData.tags : [];
+        tags = allTags.filter((t: any) => tagIds.includes(t.id || t.name));
+      }
+    }
 
     return NextResponse.json({
-      deals: dealsRes.data || [],
-      notes: notesRes.data || [],
-      tags: mappedTags,
-      allTags: allTagsRes.data || [],
+      deals,
+      notes,
+      tags,
+      allTags,
     });
   } catch (err: any) {
     return NextResponse.json({ deals: [], notes: [], tags: [], allTags: [], error: err.message }, { status: 500 });
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const admin = createAdminClient();
+    const db = getAdminDb();
 
     let accountId = body.account_id;
     if (!accountId) {
@@ -67,34 +67,37 @@ export async function POST(request: Request) {
       } catch {}
     }
 
-    if (body.action === 'add_note') {
-      const { data, error } = await admin
-        .from('contact_notes')
-        .insert({
-          contact_id: body.contact_id,
-          account_id: accountId || 'default',
-          user_id: body.user_id || null,
-          note_text: body.note_text,
-        })
-        .select()
-        .single();
+    if (!accountId) {
+      return NextResponse.json({ error: 'No account context found' }, { status: 400 });
+    }
 
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ note: data });
+    const accRef = db.collection('accounts').doc(accountId);
+
+    if (body.action === 'add_note') {
+      const noteData = cleanForFirestore({
+        contact_id: body.contact_id,
+        account_id: accountId,
+        user_id: body.user_id || null,
+        note_text: body.note_text,
+        created_at: new Date().toISOString(),
+      });
+      const noteRef = await accRef.collection('contact_notes').add(noteData);
+      return NextResponse.json({ note: { id: noteRef.id, ...noteData } });
     }
 
     if (body.action === 'assign_tag') {
-      const { data, error } = await admin
-        .from('contact_tags')
-        .insert({
-          contact_id: body.contact_id,
-          tag_id: body.tag_id,
-        })
-        .select('id')
-        .single();
-
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      return NextResponse.json({ tag: data });
+      const contactRef = accRef.collection('contacts').doc(body.contact_id);
+      const contactDoc = await contactRef.get();
+      if (contactDoc.exists) {
+        const currentTags = Array.isArray(contactDoc.data()?.tags) ? contactDoc.data()?.tags : [];
+        if (!currentTags.includes(body.tag_id)) {
+          await contactRef.update({
+            tags: [...currentTags, body.tag_id],
+            updated_at: new Date().toISOString(),
+          });
+        }
+      }
+      return NextResponse.json({ tag: { id: body.tag_id } });
     }
 
     return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

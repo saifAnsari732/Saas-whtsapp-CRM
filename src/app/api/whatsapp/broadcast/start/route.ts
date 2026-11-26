@@ -3,7 +3,6 @@ import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { sanitizePhoneForMeta } from '@/lib/whatsapp/phone-utils';
 import { runBackgroundLoop } from '@/lib/whatsapp/broadcast-runner';
-import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -102,24 +101,6 @@ export async function POST(request: Request) {
       } catch (fsContactsErr) {
         console.warn('[broadcast/start] Firestore contacts query warning:', fsContactsErr);
       }
-    }
-
-    // Fallback: If no contacts found in Firestore, check Supabase with timeout guard
-    if (contacts.length === 0) {
-      try {
-        const supabaseAdmin = createAdminClient();
-        if (audience.type === 'all') {
-          const { data } = await supabaseAdmin.from('contacts').select('*').eq('account_id', accountId);
-          contacts = data ?? [];
-        } else if (audience.type === 'tags' && audience.tagIds?.length > 0) {
-          const { data: contactTags } = await supabaseAdmin.from('contact_tags').select('contact_id').in('tag_id', audience.tagIds);
-          if (contactTags && contactTags.length > 0) {
-            const uniqueContactIds = [...new Set(contactTags.map((ct: any) => ct.contact_id))];
-            const { data } = await supabaseAdmin.from('contacts').select('*').in('id', uniqueContactIds);
-            contacts = data ?? [];
-          }
-        }
-      } catch {}
     }
 
     if (contacts.length === 0) {

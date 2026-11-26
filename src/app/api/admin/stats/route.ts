@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getFirebaseUser } from '@/lib/firebase/auth-helper';
 import { getAdminDb } from '@/lib/firebase/admin';
 
@@ -29,73 +28,61 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Forbidden: Platform Admin access required' }, { status: 403 });
     }
 
-    const adminDb = createAdminClient();
-
-    // Fire ALL count, revenue and transaction queries in parallel Promise.all batch for ultra-fast performance
-    const [
-      { count: totalUsers },
-      { count: activeSubscriptions },
-      { count: trialUsers },
-      { count: expiredUsers },
-      { data: txs },
-      { data: rawTxs }
-    ] = await Promise.all([
-      adminDb.from('profiles').select('*', { count: 'exact', head: true }),
-      adminDb.from('accounts').select('*', { count: 'exact', head: true }).eq('subscription_status', 'active'),
-      adminDb.from('accounts').select('*', { count: 'exact', head: true }).eq('subscription_status', 'trial'),
-      adminDb.from('accounts').select('*', { count: 'exact', head: true }).eq('subscription_status', 'expired'),
-      adminDb.from('wallet_transactions').select('amount').eq('type', 'credit'),
-      adminDb.from('wallet_transactions').select('*').order('created_at', { ascending: false }).limit(30)
+    const [usersSnap, accountsSnap, paymentsSnap] = await Promise.all([
+      fDb.collection('users').get(),
+      fDb.collection('accounts').get(),
+      fDb.collectionGroup('payments').limit(50).get().catch(() => ({ docs: [] } as any)),
     ]);
 
-    // Async background update for expired trial status (non-blocking)
-    Promise.resolve(
-      adminDb
-        .from('accounts')
-        .update({ subscription_status: 'expired' })
-        .eq('subscription_status', 'trial')
-        .lt('trial_ends_at', new Date().toISOString())
-    ).catch(() => {});
+    const totalUsers = usersSnap.size;
+    let activeSubscriptions = 0;
+    let trialUsers = 0;
+    let expiredUsers = 0;
 
-    const totalRevenue = (txs || []).reduce((sum: number, tx: any) => sum + (tx.amount || 0), 0);
+    const now = new Date();
+    accountsSnap.forEach(doc => {
+      const data = doc.data();
+      const status = data.subscription_status || data.subscriptionStatus;
+      if (status === 'active') {
+        activeSubscriptions++;
+      } else if (status === 'trial') {
+        const trialEnd = data.trial_ends_at || data.trialEndsAt;
+        if (trialEnd && new Date(trialEnd) < now) {
+          expiredUsers++;
+        } else {
+          trialUsers++;
+        }
+      } else if (status === 'expired') {
+        expiredUsers++;
+      }
+    });
 
-    const accountIds = Array.from(new Set((rawTxs || []).map((t: any) => t.account_id).filter(Boolean)));
-    
-    // Batch fetch account names & profiles in parallel
-    const [{ data: accounts }, { data: profiles }] = await Promise.all([
-      accountIds.length > 0 
-        ? adminDb.from('accounts').select('id, name, subscription_plan, subscription_status').in('id', accountIds)
-        : Promise.resolve({ data: [] }),
-      accountIds.length > 0 
-        ? adminDb.from('profiles').select('user_id, full_name, email, account_id').in('account_id', accountIds)
-        : Promise.resolve({ data: [] })
-    ]);
+    let totalRevenue = 0;
+    const recentTransactions: any[] = [];
 
-    const accountsMap = new Map((accounts || []).map((a: any) => [a.id, a]));
-    const profilesMap = new Map((profiles || []).map((p: any) => [p.account_id, p]));
-
-    const recentTransactions = (rawTxs || []).map((t: any) => {
-      const acc = accountsMap.get(t.account_id) as any;
-      const prof = profilesMap.get(t.account_id) as any;
-      return {
-        id: t.id,
-        amount: t.amount,
-        type: t.type,
-        description: t.description,
-        reference_id: t.reference_id,
-        created_at: t.created_at,
-        account_name: acc?.name || 'Account',
-        user_name: prof?.full_name || 'Customer',
-        user_email: prof?.email || 'N/A',
-        plan: acc?.subscription_plan || 'N/A'
-      };
+    paymentsSnap.docs.forEach((doc: any) => {
+      const data = doc.data();
+      const amt = Number(data.amount) || 0;
+      totalRevenue += amt;
+      recentTransactions.push({
+        id: doc.id,
+        amount: amt,
+        type: 'credit',
+        description: data.description || 'Subscription Payment',
+        reference_id: data.razorpay_payment_id || data.paymentId || doc.id,
+        created_at: data.created_at || new Date().toISOString(),
+        account_name: data.account_name || 'Account',
+        user_name: data.user_name || 'Customer',
+        user_email: data.user_email || 'N/A',
+        plan: data.plan || 'N/A'
+      });
     });
 
     return NextResponse.json({
-      totalUsers: totalUsers || 0,
-      activeSubscriptions: activeSubscriptions || 0,
-      trialUsers: trialUsers || 0,
-      expiredUsers: expiredUsers || 0,
+      totalUsers,
+      activeSubscriptions,
+      trialUsers,
+      expiredUsers,
       totalRevenue,
       recentTransactions
     });

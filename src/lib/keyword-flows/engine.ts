@@ -68,7 +68,7 @@ export async function dispatchKeywordFlow({
   // 2. Safe optional fallback to Supabase if Firestore returned nothing
   if (flows.length === 0) {
     try {
-      const { createClient } = await import('@supabase/supabase-js');
+      const { createClient } = await import('@/lib/supabase');
       const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
       const sbKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
       if (sbUrl && sbKey) {

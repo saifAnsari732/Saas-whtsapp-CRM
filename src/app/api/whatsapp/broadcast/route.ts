@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
 import { sendTemplateMessage } from '@/lib/whatsapp/meta-api'
 import { getWhatsAppConfigForAccount } from '@/lib/whatsapp/get-config'
 import type { SendTimeParams } from '@/lib/whatsapp/template-send-builder'
@@ -65,24 +64,6 @@ export async function POST(request: Request) {
     const accCtx = await getAccountContext(request as any)
     let user = accCtx?.user ? { id: accCtx.user.uid, email: accCtx.user.email } : null
     let accountId = accCtx?.accountId
-
-    if (!user) {
-      try {
-        const supabase = await createClient()
-        const { data: { user: sbUser } } = await supabase.auth.getUser()
-        if (sbUser) {
-          user = { id: sbUser.id, email: sbUser.email }
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('account_id')
-            .eq('user_id', sbUser.id)
-            .maybeSingle()
-          accountId = profile?.account_id || `acct-${sbUser.id}`
-        }
-      } catch (sbAuthErr) {
-        console.warn('[whatsapp/broadcast] Supabase auth fallback error:', sbAuthErr)
-      }
-    }
 
     if (!user || !accountId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -163,24 +144,6 @@ export async function POST(request: Request) {
         }
       }
     } catch {}
-
-    if (!rawTemplateRow) {
-      try {
-        const supabase = await createClient();
-        const fetchTmpl = supabase
-          .from('message_templates')
-          .select('*')
-          .eq('account_id', accountId)
-          .eq('name', template_name)
-          .eq('language', template_language || 'en_US')
-          .maybeSingle();
-        const timeout = new Promise<{ data: null }>((res) =>
-          setTimeout(() => res({ data: null }), 1500)
-        );
-        const res = await Promise.race([fetchTmpl, timeout]);
-        if (res?.data) rawTemplateRow = res.data;
-      } catch {}
-    }
 
     if (rawTemplateRow && !isMessageTemplate(rawTemplateRow)) {
       return NextResponse.json(

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
-import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,27 +73,6 @@ export async function POST(request: Request) {
     } catch (fsErr) {
       console.warn('[sync-broadcasts] Firestore sync warning:', fsErr);
     }
-
-    // 2. Fallback to Supabase only if reachable (safely wrapped)
-    try {
-      const admin = createAdminClient();
-      const fetchPromise = admin
-        .from('broadcast_recipients')
-        .select('*, contact:contacts(*), broadcast:broadcasts(*)')
-        .in('status', ['sent', 'delivered', 'read', 'replied'])
-        .not('contact_id', 'is', null)
-        .order('sent_at', { ascending: false })
-        .limit(50);
-
-      const timeout = new Promise<{ data: null }>((resolve) =>
-        setTimeout(() => resolve({ data: null }), 1500)
-      );
-
-      const res = await Promise.race([fetchPromise, timeout]);
-      if (res?.data && Array.isArray(res.data)) {
-        syncedCount += res.data.length;
-      }
-    } catch {}
 
     return NextResponse.json({ success: true, synced: syncedCount });
   } catch (err: any) {

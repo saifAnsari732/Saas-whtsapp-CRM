@@ -1,23 +1,15 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { processIncomingMessage } from '@/lib/chatbot/processor';
 
 export async function POST(req: Request) {
   try {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-
-    if (!user) {
+    const accCtx = await getAccountContext(req as any);
+    if (!accCtx?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('account_id')
-      .eq('user_id', user.id)
-      .maybeSingle();
-
-    const accountId = profile?.account_id || user.id;
+    const accountId = accCtx.accountId || accCtx.user.uid;
     const { message, contactName } = await req.json();
 
     if (!message || typeof message !== 'string') {
@@ -26,7 +18,7 @@ export async function POST(req: Request) {
 
     const result = await processIncomingMessage({
       accountId,
-      userId: user.id,
+      userId: accCtx.user.uid,
       senderJid: '919876543210@s.whatsapp.net',
       messageText: message,
       senderName: contactName || 'Customer',

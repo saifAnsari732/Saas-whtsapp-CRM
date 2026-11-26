@@ -1,5 +1,4 @@
 import { getAdminDb } from '@/lib/firebase/admin';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { decrypt } from '@/lib/whatsapp/encryption';
 
 export interface WhatsAppConfigRecord {
@@ -48,21 +47,15 @@ export async function getWhatsAppConfigForAccount(
     }
   }
 
-  // 2. Check Supabase database (or fallback in tests)
-  if (!raw) {
-    try {
-      const supabaseAdmin = createAdminClient();
-      const { data: sbConfig } = await supabaseAdmin
-        .from('whatsapp_config')
-        .select('*')
-        .eq('account_id', accountId)
-        .maybeSingle();
-      if (sbConfig) {
-        raw = sbConfig;
-      }
-    } catch (sbErr) {
-      console.warn('[getWhatsAppConfigForAccount] Supabase fetch warning:', sbErr);
-    }
+  // 2. Check environment fallback if not found in Firestore
+  if (!raw && process.env.PhonenumberID && (process.env.permanent_token || process.env.PERMANENT_TOKEN)) {
+    raw = {
+      phone_number_id: process.env.PhonenumberID,
+      waba_id: process.env.WhatsAppBusinessaccountID || null,
+      access_token: process.env.permanent_token || process.env.PERMANENT_TOKEN,
+      verify_token: process.env.meta_verify_token || null,
+      status: 'connected',
+    };
   }
 
   if (!raw) return null;
