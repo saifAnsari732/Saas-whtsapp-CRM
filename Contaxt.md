@@ -247,3 +247,55 @@ All live data from Supabase was thoroughly audited and exported into structured 
 - **System User Permanent Token Auto-Healing**: Wired up environment permanent token (`permanent_token` / `PERMANENT_TOKEN`). If an OAuth token expires or needs refresh, the system verifies and auto-heals the encrypted database token with the permanent token.
 - **Complete Account Details Database Persistence**: Added migration `047_whatsapp_config_metadata.sql` and dual-write to Firebase Firestore (`whatsapp_configs` collection) storing verified business name, display phone number, and quality rating.
 - **Fail-Safe Next-Day Session Preservation**: Enhanced `GET /api/whatsapp/config` so accounts previously connected will never be falsely kicked into disconnected state during temporary Meta network timeouts or rate limits. Only explicit user disconnect (`DELETE /api/whatsapp/config`) marks the account as disconnected.
+
+---
+
+## 9. Developer REST API, External Integrations & Meta Multi-Tenant Billing Architecture (November 2026)
+
+### 1. Developer REST API Gateway (`/api/v1/*`)
+- **Purpose**: Enables external platforms (E-commerce websites, Shopify, WooCommerce, ERP software, custom Python/Node.js backends, OTP microservices) to programmatically send WhatsApp messages and manage contacts through the client's CRM workspace without opening the CRM UI.
+- **Dedicated Developer Hub UI (`/developer` & `/settings?tab=api`)**:
+  - **API Key Management**: Create, view, copy, and immediately revoke scoped API keys with optional IP allowlists (`allowed_ips`) and customizable expiration (30 days, 90 days, 1 year, Never).
+  - **Granular Scopes**: Support for `messages:send`, `messages:read`, `contacts:write`, `contacts:read`, `webhooks:manage`, etc.
+  - **Cryptographic Key Storage**: Keys are generated using standard `wacrm_live_...` prefix with secure random bytes. Only SHA-256 hashes are persisted in Firestore; raw keys are revealed strictly once upon creation.
+  - **Interactive Live Playground**: Allows clients to test sending live WhatsApp messages directly from the dashboard UI with auto-generated code snippets in **cURL**, **Node.js (fetch)**, **Python (requests)**, and **PHP (curl)**.
+  - **Live Request Audit Logs**: Displays real-time API logs (`accounts/{accountId}/api_logs`) capturing endpoint, HTTP status code (200/201/400/403/500), latency duration in ms, recipient phone number, and error messages.
+
+### 2. Bidirectional Outbound Webhooks & HMAC-SHA256 Signatures
+- **Real-Time Event Dispatch (`/api/v1/webhooks`)**: Clients can register secure HTTPS webhook endpoints to receive instant event dispatches:
+  - `message.sent`: Fired immediately when an outbound message is sent via API.
+  - `message.received`: Fired when a customer sends an inbound message.
+  - `message.status_updated`: Fired when message delivery status updates (`delivered`, `read`, `failed`).
+- **Security & Integrity**:
+  - Deliveries are signed using HMAC-SHA256 headers (`X-Wacrm-Signature`) so client backends can cryptographically verify payload integrity.
+  - Strict SSRF protection blocks webhooks targeting non-routable, loopback, or private internal IP ranges.
+
+### 3. Automatic CRM Sync & Contact Self-Healing
+- **Instant CRM Contact & Conversation Auto-Provisioning**:
+  - When an external system dispatches a message via `/api/v1/messages`, the CRM automatically checks if the recipient exists. If not, it provisions a new Contact and Conversation thread on-the-fly (`contactCreated: true`).
+  - The dispatched message is mirrored immediately to the Live Shared Inbox (`accounts/{accountId}/conversations/{convId}/messages`), allowing human agents to seamlessly take over the conversation from the CRM interface.
+- **Fail-Safe Account Context Self-Healing**:
+  - `getCurrentAccount()` and route handlers accept direct token extraction from both `Authorization: Bearer <idToken>` and cookies, with automatic profile and account creation if missing in Firestore.
+
+### 4. Meta Multi-Tenant Cloud API Billing & Cost Deduction Model
+- **100% Client-Side Cost Deduction**:
+  - Every client connects via Meta OAuth / Embedded Signup under their own Meta Business Manager.
+  - Messages sent through the Developer API or Bulk Broadcasts use the **client's own WABA (WhatsApp Business Account) and Phone Number ID**.
+  - **Meta deducts conversation costs directly from the CLIENT'S own Credit/Debit card or line of credit** registered in their Meta Business Manager. **Zero financial liability or per-message deduction occurs on the Platform Admin's account**.
+- **Official Meta Cloud API Conversation Rates (24-Hour Rolling Window)**:
+  - **Service (Customer-Initiated)**: 1,000 free conversations per month for every WABA.
+  - **Authentication (OTP)**: ~₹0.11 / conversation (India).
+  - **Utility (Order confirmations, delivery tracking)**: ~₹0.11 / conversation (India).
+  - **Marketing (Promotional broadcasts)**: ~₹0.78 / conversation (India).
+  - Within any active 24-hour conversation window, subsequent messages in the same category incur no additional Meta charges.
+
+### 5. Meta Payment Method Guard & Bulk Messaging Safeguards
+- **Unverified Account Free Tier**:
+  - Meta permits up to **250 unique business-initiated conversations per rolling 24-hour period** on unverified numbers without adding a payment card.
+- **Automatic Payment Method Detection (`/api/whatsapp/config`)**:
+  - Real-time Graph API inspection checks `primary_funding_id` and `currency` on the client's WABA.
+  - If no credit/debit card is linked in Meta Business Manager, the Settings dashboard surfaces a prominent amber alert:
+    > *"Meta Payment Method Not Added (Credit/Debit Card Required for Bulk)"*
+    with a direct one-click action button: **"Add Card in Meta Billing Hub"**.
+- **Actionable Error Interception**:
+  - If a client exceeds the 250 free limit without a payment card, the system intercepts Meta's raw error code `131042` in both `send-message.ts` and `broadcast-runner.ts`, presenting clear, human-readable instructions explaining that a payment card must be added in Meta Business Manager to unlock higher volume tiers.
