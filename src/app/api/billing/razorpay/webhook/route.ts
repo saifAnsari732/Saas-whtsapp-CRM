@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminDb } from '@/lib/firebase/admin';
+import { FieldValue } from 'firebase-admin/firestore';
 
 export async function POST(req: Request) {
   try {
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      return NextResponse.json(
+        { error: 'RAZORPAY_WEBHOOK_SECRET is not configured' },
+        { status: 503 }
+      );
+    }
+
     const payload = await req.text();
     const signature = req.headers.get('x-razorpay-signature');
 
@@ -11,118 +20,113 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing signature' }, { status: 400 });
     }
 
-    // Verify signature
+    // Constant-time HMAC-SHA256 verification
     const expectedSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_WEBHOOK_SECRET!)
+      .createHmac('sha256', webhookSecret)
       .update(payload)
       .digest('hex');
 
-    if (expectedSignature !== signature) {
+    const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+    const actualBuf = Buffer.from(signature, 'utf8');
+    if (
+      expectedBuf.length !== actualBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, actualBuf)
+    ) {
       return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
     }
 
     const event = JSON.parse(payload);
-    const eventId = req.headers.get('x-razorpay-event-id') || event.id || `evt_${Date.now()}`;
-    const supabase = createAdminClient();
+    const eventId =
+      req.headers.get('x-razorpay-event-id') || event.id || `evt_${Date.now()}`;
+    const db = getAdminDb();
 
-    // Idempotency check
-    const { data: existingEvent } = await supabase
-      .from('billing_webhook_events')
-      .select('id')
-      .eq('id', eventId)
-      .single();
-
-    if (existingEvent) {
+    // Idempotency check in Firestore
+    const eventRef = db.collection('billing_webhook_events').doc(String(eventId));
+    const existingEvent = await eventRef.get();
+    if (existingEvent.exists) {
       return NextResponse.json({ success: true, message: 'Already processed' });
     }
 
-    // Record event
-    await supabase
-      .from('billing_webhook_events')
-      .insert({
-        id: eventId,
-        event_type: event.event,
-        payload: event
-      });
+    await eventRef.set({
+      eventType: event.event || 'unknown',
+      createdAt: FieldValue.serverTimestamp(),
+    });
 
-    const payment = event.payload.payment?.entity;
-    const order_id = payment?.order_id;
-    
-    switch (event.event) {
-      case 'payment.captured':
-        if (order_id) {
-          const { data: order } = await supabase
-            .from('billing_orders')
-            .select('*')
-            .eq('razorpay_order_id', order_id)
-            .single();
-            
-          if (order && order.status !== 'paid') {
-            await supabase
-              .from('billing_orders')
-              .update({ status: 'paid', updated_at: new Date().toISOString() })
-              .eq('id', order.id);
-              
-            if (order.type === 'subscription') {
-              const billingCycle = order.metadata?.billing_cycle || 'monthly';
-              const daysToAdd = billingCycle === 'yearly' ? 365 : 30;
-              const expires_at = new Date();
-              expires_at.setDate(expires_at.getDate() + daysToAdd);
-              
-              const normalizedPlanId = (order.plan_id === 'all-in-one') ? 'allinone' : order.plan_id;
-              
-              await supabase
-                .from('accounts')
-                .update({
-                  subscription_plan: normalizedPlanId,
-                  subscription_status: 'active',
-                  subscription_expires_at: expires_at.toISOString(),
-                  subscription_started_at: new Date().toISOString()
-                })
-                .eq('id', order.account_id);
-            } else if (order.type === 'wallet_topup') {
-              const creditRupees = order.amount >= 100 ? Math.round(order.amount / 100) : order.amount;
-              const { data: wallet } = await supabase
-                .from('wallets')
-                .select('balance')
-                .eq('account_id', order.account_id)
-                .single();
-                
-              const new_balance = (wallet?.balance || 0) + creditRupees;
-              
-              if (wallet) {
-                await supabase.from('wallets').update({ balance: new_balance }).eq('account_id', order.account_id);
-              } else {
-                await supabase.from('wallets').insert({ account_id: order.account_id, balance: new_balance });
-              }
-              
-              await supabase.from('wallet_transactions').insert({
-                account_id: order.account_id,
-                amount: creditRupees,
-                type: 'credit',
-                description: 'Wallet Topup via Razorpay Webhook',
-                reference_id: payment.id
-              });
-            }
+    const payment = event.payload?.payment?.entity;
+    const orderId = payment?.order_id;
+
+    if (orderId && (event.event === 'payment.captured' || event.event === 'payment.failed')) {
+      // Find matching billing_orders document across accounts via collectionGroup
+      const orderSnap = await db
+        .collectionGroup('billing_orders')
+        .where('orderId', '==', orderId)
+        .limit(1)
+        .get();
+
+      if (!orderSnap.empty) {
+        const orderDoc = orderSnap.docs[0];
+        const orderData = orderDoc.data();
+        const accountRef = orderDoc.ref.parent.parent;
+
+        if (event.event === 'payment.captured' && orderData.status !== 'paid' && accountRef) {
+          await orderDoc.ref.update({
+            status: 'paid',
+            paymentId: payment.id,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+
+          const targetType = orderData.type || 'subscription';
+          if (targetType === 'subscription') {
+            const billingCycle = orderData.metadata?.billing_cycle || 'monthly';
+            const daysToAdd = billingCycle === 'yearly' ? 365 : 30;
+            const startedAt = new Date();
+            const expiresAt = new Date(startedAt.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+            const normalizedPlanId =
+              orderData.planId === 'all-in-one' ? 'allinone' : orderData.planId || 'essential';
+
+            await accountRef.update({
+              subscriptionPlan: normalizedPlanId,
+              subscription_plan: normalizedPlanId,
+              subscriptionStatus: 'active',
+              subscription_status: 'active',
+              subscriptionStartedAt: startedAt.toISOString(),
+              subscription_started_at: startedAt.toISOString(),
+              subscriptionExpiresAt: expiresAt.toISOString(),
+              subscription_expires_at: expiresAt.toISOString(),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          } else if (targetType === 'wallet_topup') {
+            const basePaise = Number(orderData.metadata?.original_price ?? orderData.amount ?? 0);
+            const creditRupees = Math.max(0, Math.round(basePaise / 100));
+
+            await accountRef
+              .collection('wallet')
+              .doc('data')
+              .set(
+                {
+                  balance: FieldValue.increment(creditRupees),
+                  updated_at: new Date().toISOString(),
+                  updatedAt: FieldValue.serverTimestamp(),
+                },
+                { merge: true }
+              );
+
+            await accountRef.collection('wallet_transactions').add({
+              amount: creditRupees,
+              type: 'credit',
+              description: 'Wallet Topup via Razorpay Webhook',
+              referenceId: payment.id,
+              created_at: new Date().toISOString(),
+              createdAt: FieldValue.serverTimestamp(),
+            });
           }
+        } else if (event.event === 'payment.failed' && orderData.status !== 'paid') {
+          await orderDoc.ref.update({
+            status: 'failed',
+            updatedAt: FieldValue.serverTimestamp(),
+          });
         }
-        break;
-        
-      case 'payment.failed':
-        if (order_id) {
-          await supabase
-            .from('billing_orders')
-            .update({ status: 'failed', updated_at: new Date().toISOString() })
-            .eq('razorpay_order_id', order_id);
-        }
-        break;
-        
-      case 'subscription.charged':
-        // Optional webhook handling for Razorpay actual subscription module
-        break;
-        
-      case 'subscription.cancelled':
-        break;
+      }
     }
 
     return NextResponse.json({ success: true });

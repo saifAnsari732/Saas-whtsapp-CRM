@@ -32,93 +32,94 @@ export async function POST(req: Request) {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
-      plan_id = 'essential',
-      type = 'subscription',
-      billing_cycle = 'monthly',
-      amount = 999,
     } = body;
 
-    const isDemo = razorpay_order_id?.startsWith('order_demo_') || razorpay_signature === 'demo_signature';
-
-    if (!isDemo) {
-      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-        return NextResponse.json({ error: 'Payment credentials missing.' }, { status: 400 });
-      }
-
-      const secret = process.env.RAZORPAY_KEY_SECRET;
-      if (secret) {
-        const text = `${razorpay_order_id}|${razorpay_payment_id}`;
-        const expectedSignature = crypto
-          .createHmac('sha256', secret)
-          .update(text)
-          .digest('hex');
-
-        if (expectedSignature !== razorpay_signature) {
-          console.error('[Verify Payment Security] Invalid signature attempt', {
-            razorpay_order_id,
-            razorpay_payment_id,
-          });
-          return NextResponse.json(
-            { error: 'Payment signature verification failed.' },
-            { status: 400 }
-          );
-        }
-      }
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return NextResponse.json({ error: 'Payment credentials missing.' }, { status: 400 });
     }
 
-    let orderDocRef: FirebaseFirestore.DocumentReference | null = null;
-    let orderData: any = null;
-
-    if (razorpay_order_id) {
-      const snap = await db
-        .collection('accounts')
-        .doc(accountId)
-        .collection('billing_orders')
-        .where('orderId', '==', razorpay_order_id)
-        .limit(1)
-        .get();
-
-      if (!snap.empty) {
-        orderDocRef = snap.docs[0].ref;
-        orderData = snap.docs[0].data();
-      }
+    // Never allow fake/demo order IDs or signatures
+    if (
+      String(razorpay_order_id).startsWith('order_demo_') ||
+      String(razorpay_signature) === 'demo_signature'
+    ) {
+      return NextResponse.json(
+        { error: 'Demo payment signatures are not accepted.' },
+        { status: 400 }
+      );
     }
 
-    if (!isDemo && !orderData) {
+    const secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!secret) {
+      return NextResponse.json(
+        { error: 'Payment verification unavailable: RAZORPAY_KEY_SECRET is not configured.' },
+        { status: 503 }
+      );
+    }
+
+    // Constant-time HMAC-SHA256 verification
+    const text = `${razorpay_order_id}|${razorpay_payment_id}`;
+    const expectedSignature = crypto
+      .createHmac('sha256', secret)
+      .update(text)
+      .digest('hex');
+
+    const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+    const actualBuf = Buffer.from(String(razorpay_signature), 'utf8');
+    if (
+      expectedBuf.length !== actualBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, actualBuf)
+    ) {
+      console.error('[Verify Payment Security] Invalid signature attempt', {
+        razorpay_order_id,
+        razorpay_payment_id,
+        accountId,
+      });
+      return NextResponse.json(
+        { error: 'Payment signature verification failed.' },
+        { status: 400 }
+      );
+    }
+
+    // Look up the server-created order in Firestore
+    const snap = await db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('billing_orders')
+      .where('orderId', '==', razorpay_order_id)
+      .limit(1)
+      .get();
+
+    if (snap.empty) {
       return NextResponse.json(
         { error: 'Order record not found for this account.' },
         { status: 404 }
       );
     }
 
-    const targetType = orderData?.type || type || 'subscription';
-    const targetPlanId = orderData?.planId || plan_id || 'essential';
-    const targetBillingCycle = orderData?.metadata?.billing_cycle || billing_cycle || 'monthly';
+    const orderDocRef = snap.docs[0].ref;
+    const orderData = snap.docs[0].data();
 
-    if (orderDocRef) {
-      await orderDocRef.update({
-        status: 'paid',
-        paymentId: razorpay_payment_id || `pay_demo_${Date.now()}`,
-        updatedAt: FieldValue.serverTimestamp(),
+    const targetType = orderData.type || 'subscription';
+    const targetPlanId = orderData.planId || 'essential';
+    const targetBillingCycle = orderData.metadata?.billing_cycle || 'monthly';
+
+    // Idempotency guard: prevent replay attacks / double wallet credits
+    if (orderData.status === 'paid') {
+      return NextResponse.json({
+        success: true,
+        already_processed: true,
+        type: targetType,
+        plan_id: targetPlanId,
+        message: 'Payment already verified.',
       });
-    } else {
-      await db
-        .collection('accounts')
-        .doc(accountId)
-        .collection('billing_orders')
-        .add({
-          orderId: razorpay_order_id || `order_demo_${Date.now()}`,
-          paymentId: razorpay_payment_id || `pay_demo_${Date.now()}`,
-          amount: Math.round(Number(amount) * 100),
-          currency: 'INR',
-          planId: targetPlanId,
-          type: targetType,
-          status: 'paid',
-          metadata: { billing_cycle: targetBillingCycle, is_demo: isDemo },
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        });
     }
+
+    await orderDocRef.update({
+      status: 'paid',
+      paymentId: razorpay_payment_id,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
 
     const accountRef = db.collection('accounts').doc(accountId);
 
@@ -143,12 +144,15 @@ export async function POST(req: Request) {
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else if (targetType === 'wallet_topup') {
-      const creditRupees = Math.round(Number(amount));
+      // Derive credit strictly from server-stored orderData (pre-GST base amount in paise)
+      const basePaise = Number(orderData.metadata?.original_price ?? orderData.amount ?? 0);
+      const creditRupees = Math.max(0, Math.round(basePaise / 100));
       const walletRef = accountRef.collection('wallet').doc('data');
 
       await walletRef.set(
         {
           balance: FieldValue.increment(creditRupees),
+          updated_at: new Date().toISOString(),
           updatedAt: FieldValue.serverTimestamp(),
         },
         { merge: true }
@@ -157,8 +161,9 @@ export async function POST(req: Request) {
       await accountRef.collection('wallet_transactions').add({
         amount: creditRupees,
         type: 'credit',
-        description: 'Wallet Topup via Checkout',
-        referenceId: razorpay_payment_id || `pay_demo_${Date.now()}`,
+        description: 'Wallet Topup via Razorpay Checkout',
+        referenceId: razorpay_payment_id,
+        created_at: new Date().toISOString(),
         createdAt: FieldValue.serverTimestamp(),
       });
     }
@@ -167,8 +172,7 @@ export async function POST(req: Request) {
       success: true,
       type: targetType,
       plan_id: targetPlanId,
-      is_demo: isDemo,
-      message: 'Payment and subscription verified successfully in Firestore.',
+      message: 'Payment and subscription verified successfully.',
     });
   } catch (error: any) {
     console.error('Verify payment error:', error);

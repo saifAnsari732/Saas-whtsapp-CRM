@@ -3,10 +3,11 @@ import { getFirebaseUser } from '@/lib/firebase/auth-helper';
 import { getAdminDb } from '@/lib/firebase/admin';
 
 const PLAN_PRICES: Record<string, { monthly: number; yearly: number }> = {
-  essential: { monthly: 999, yearly: 11388 },  // ₹949/mo * 12 (5% off)
-  growth: { monthly: 1999, yearly: 22788 },     // ₹1,899/mo * 12 (5% off)
-  allinone: { monthly: 3999, yearly: 45588 },    // ₹3,799/mo * 12 (5% off)
-  'all-in-one': { monthly: 3999, yearly: 45588 },
+  coexistence: { monthly: 499, yearly: 5688 },
+  essential: { monthly: 699, yearly: 7968 },
+  growth: { monthly: 2499, yearly: 28488 },
+  allinone: { monthly: 2999, yearly: 34188 },
+  'all-in-one': { monthly: 2999, yearly: 34188 },
 };
 
 // Built-in promo coupons fallback map (matches Admin Coupons Studio)

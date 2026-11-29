@@ -46,7 +46,14 @@ export async function POST(req: Request) {
     let planData: any = null;
 
     if (type === 'wallet_topup') {
-      price = (customAmount || 100) * 100;
+      const parsedRupees = Number(customAmount);
+      if (!Number.isFinite(parsedRupees) || parsedRupees < 10 || parsedRupees > 500000) {
+        return NextResponse.json(
+          { error: 'Wallet top-up amount must be between ₹10 and ₹5,00,000.' },
+          { status: 400 }
+        );
+      }
+      price = Math.round(parsedRupees) * 100;
       original_price = price;
       gst_amount = Math.round(price * 0.18);
       total_amount = price + gst_amount;
@@ -118,7 +125,8 @@ export async function POST(req: Request) {
       }
 
       gst_amount = Math.round(price * 0.18);
-      total_amount = price + gst_amount;
+      // Razorpay requires minimum 100 paise (₹1) for an order
+      total_amount = Math.max(100, price + gst_amount);
     }
 
     const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
