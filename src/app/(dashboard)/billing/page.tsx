@@ -137,10 +137,11 @@ export default function BillingPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [plansRes, subRes, walletRes] = await Promise.allSettled([
+        const [plansRes, subRes, walletRes, txRes] = await Promise.allSettled([
           fetch('/api/billing/plans').then(res => res.ok ? res.json() : null),
           fetch('/api/billing/subscription').then(res => res.ok ? res.json() : null),
           fetch('/api/billing/wallet').then(res => res.ok ? res.json() : null),
+          fetch('/api/billing/transactions').then(res => res.ok ? res.json() : null),
         ]);
 
         if (plansRes.status === 'fulfilled' && plansRes.value && plansRes.value.length > 0) {
@@ -163,16 +164,9 @@ export default function BillingPage() {
         }
         if (walletRes.status === 'fulfilled' && walletRes.value && walletRes.value.wallet) {
           setWalletBalance(Number(walletRes.value.wallet.balance) || 0);
-          if (walletRes.value.transactions && walletRes.value.transactions.length > 0) {
-            setTransactions(walletRes.value.transactions.map((t: any) => ({
-              id: t.id,
-              amount: Number(t.amount) || 0,
-              type: t.type === 'credit' ? 'credit' : 'debit',
-              description: t.description || 'Transaction',
-              status: 'success',
-              created_at: t.created_at
-            })));
-          }
+        }
+        if (txRes.status === 'fulfilled' && txRes.value && Array.isArray(txRes.value.transactions)) {
+          setTransactions(txRes.value.transactions);
         }
       } catch (err) {
         console.error("Failed to fetch billing data, using defaults", err);
@@ -325,13 +319,27 @@ export default function BillingPage() {
         setTrialStatus("none");
       }
       
-      // Add transaction to list
+      // Refresh full transaction & invoice list from server
+      try {
+        const txRes = await fetch('/api/billing/transactions');
+        if (txRes.ok) {
+          const txData = await txRes.json();
+          if (Array.isArray(txData.transactions)) {
+            setTransactions(txData.transactions);
+            return;
+          }
+        }
+      } catch {}
+
+      // Fallback local append
       setTransactions(prev => [{
         id: Math.random().toString(),
         amount: checkoutData.amount,
-        type: 'credit',
+        type: checkoutData.type === 'wallet_topup' ? 'credit' : 'debit',
         description: checkoutData.type === 'wallet_topup' ? 'Wallet Top-up' : `Subscription: ${checkoutData.planId}`,
         status: 'success',
+        orderId: checkoutData.orderId,
+        paymentId,
         created_at: new Date().toISOString()
       }, ...prev]);
 
