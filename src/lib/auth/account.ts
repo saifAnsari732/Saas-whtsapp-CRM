@@ -225,6 +225,45 @@ export async function getCurrentAccount(req?: Request | any): Promise<AccountCon
     adminSupabase = createAdminClient();
   } catch {}
 
+  // Enforce active subscription/trial on operational API routes (server-side)
+  let reqPathname = "";
+  try {
+    if (req?.headers?.get) {
+      reqPathname = req.headers.get("x-pathname") || "";
+    }
+    if (!reqPathname && req?.url) {
+      reqPathname = new URL(req.url).pathname;
+    }
+    if (!reqPathname) {
+      const h = await headers();
+      reqPathname = h.get("x-pathname") || "";
+    }
+  } catch {}
+
+  const EXEMPT_API_PREFIXES = [
+    "/api/billing",
+    "/api/account",
+    "/api/admin",
+    "/api/auth",
+    "/api/notifications",
+    "/api/whatsapp/webhook",
+    "/api/whatsapp/auth",
+  ];
+
+  if (
+    reqPathname.startsWith("/api/") &&
+    !EXEMPT_API_PREFIXES.some((prefix) => reqPathname.startsWith(prefix)) &&
+    !isSuperAdmin
+  ) {
+    const { verifyAccountSubscription } = await import("@/lib/billing/check-subscription");
+    const sub = await verifyAccountSubscription(accountId, uid);
+    if (!sub.isActive && !sub.isSuperAdmin) {
+      throw new ForbiddenError(
+        "SUBSCRIPTION_EXPIRED: Your trial or subscription has expired. Please upgrade at /billing."
+      );
+    }
+  }
+
   return {
     userId: uid,
     accountId,

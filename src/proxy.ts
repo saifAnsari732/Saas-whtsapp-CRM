@@ -53,8 +53,14 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url));
   }
 
-  // Session authenticated — allow request
-  return NextResponse.next();
+  // Session authenticated — forward pathname to server components & APIs
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set('x-pathname', pathname);
+  return NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
 }
 
 export const middleware = proxy;

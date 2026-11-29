@@ -18,8 +18,8 @@ import { PageLoader } from "@/components/ui/page-loader";
 // client components can't export Next's metadata object.
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-  const { status, daysRemaining, isOwner } = useSubscription();
+  const { user, loading, isSuperAdmin } = useAuth();
+  const { status, isActive, loading: subLoading } = useSubscription();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -28,20 +28,27 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
+  const ALWAYS_ACCESSIBLE = ['/billing', '/profile', '/admin'];
+  const isAlwaysAccessible = ALWAYS_ACCESSIBLE.some(p => pathname === p || pathname.startsWith(p + '/'));
+
   useEffect(() => {
     if (!loading && !user) {
-      router.push("/login");
+      router.replace("/login");
     }
   }, [user, loading, router]);
 
-  if (loading) {
+  useEffect(() => {
+    if (!loading && user && !subLoading && !isAlwaysAccessible && !isActive && !isSuperAdmin) {
+      router.replace("/billing?expired=true");
+    }
+  }, [loading, user, subLoading, isAlwaysAccessible, isActive, isSuperAdmin, router]);
+
+  if (loading || (user && subLoading && !isAlwaysAccessible)) {
     return <PageLoader />;
   }
 
   if (!user) return null;
 
-  const ALWAYS_ACCESSIBLE = ['/billing', '/profile', '/admin'];
-  const isAlwaysAccessible = ALWAYS_ACCESSIBLE.some(p => pathname === p || pathname.startsWith(p + '/'));
   const showTrialBanner = (status === 'trial' || status === 'expired') && !pathname.startsWith('/billing');
 
   return (
