@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/firebase/session";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Navbar from "@/components/landing/Navbar";
 import HeroSection from "@/components/landing/HeroSection";
@@ -17,7 +17,16 @@ import CustomCursor from "@/components/landing/CustomCursor";
 import WhatsAppFloatingButton from "@/components/landing/WhatsAppFloatingButton";
 
 export default async function LandingPage() {
-  const user = await getCurrentUser();
+  let user: { uid: string; email?: string } | null = null;
+  try {
+    const cookieStore = await cookies();
+    if (cookieStore.get("__session")?.value) {
+      const { getCurrentUser } = await import("@/lib/firebase/session");
+      user = await getCurrentUser();
+    }
+  } catch {
+    user = null;
+  }
 
   if (user) {
     redirect("/dashboard");
