@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
 
 export function TrialBanner() {
   const { isSuperAdmin } = useAuth();
-  const { status, trialEndsAt, daysRemaining, loading } = useSubscription();
+  const { status, plan, trialEndsAt, subscriptionExpiresAt, daysRemaining, loading, refresh } = useSubscription();
   const [dismissed, setDismissed] = useState(false);
   const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number } | null>(null);
   const pathname = usePathname();
@@ -20,14 +20,21 @@ export function TrialBanner() {
     setDismissed(false);
   }, [pathname]);
 
-  // Live countdown timer for the trial period
-  useEffect(() => {
-    if (!trialEndsAt || status !== 'trial') return;
+  const targetEndDate = status === 'active' ? subscriptionExpiresAt : status === 'trial' ? trialEndsAt : null;
 
+  // Live countdown timer for both active paid plans and trial periods
+  useEffect(() => {
+    if (!targetEndDate || (status !== 'trial' && status !== 'active')) return;
+
+    let expiredTriggered = false;
     const calculateTimeLeft = () => {
-      const difference = new Date(trialEndsAt).getTime() - new Date().getTime();
+      const difference = new Date(targetEndDate).getTime() - new Date().getTime();
       if (difference <= 0) {
         setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+        if (!expiredTriggered) {
+          expiredTriggered = true;
+          refresh().catch(() => {});
+        }
         return;
       }
 
@@ -43,19 +50,96 @@ export function TrialBanner() {
     const interval = setInterval(calculateTimeLeft, 1000);
 
     return () => clearInterval(interval);
-  }, [trialEndsAt, status]);
+  }, [targetEndDate, status, refresh]);
 
-  if (loading || isSuperAdmin || (status !== 'trial' && status !== 'expired')) {
+  if (loading || isSuperAdmin) {
     return null;
   }
 
-  if (status === 'trial' && dismissed) {
+  if (status !== 'trial' && status !== 'expired' && !(status === 'active' && subscriptionExpiresAt)) {
+    return null;
+  }
+
+  if ((status === 'trial' || status === 'active') && dismissed) {
     return null;
   }
 
   // If on the billing page, don't display banner
   if (pathname.startsWith('/billing')) {
     return null;
+  }
+
+  // Active Paid Plan Countdown Banner
+  if (status === 'active' && subscriptionExpiresAt) {
+    const planLabel = (plan || 'paid').toUpperCase();
+    const expiryText = new Date(subscriptionExpiresAt).toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+
+    return (
+      <div className="flex items-center justify-between bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 px-4 py-2 text-white shadow-md z-40 border-b border-emerald-700/80">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 shadow-inner">
+            <Clock className="h-4 w-4 text-white" />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider bg-black/25 px-2.5 py-0.5 rounded text-white border border-white/10 shadow-xs">
+              {planLabel} PLAN ACTIVE
+            </span>
+
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
+              <span className="text-white/90 font-medium hidden md:inline">Expires {expiryText}:</span>
+
+              {timeLeft ? (
+                <div className="flex items-center gap-1 font-mono text-xs font-bold text-white">
+                  <div className="flex items-center gap-1 bg-black/30 px-2 py-0.5 rounded border border-white/10 shadow-inner">
+                    <span className="text-emerald-200 text-sm font-black">{timeLeft.days}</span>
+                    <span className="text-[10px] text-white/70">d</span>
+                  </div>
+                  <span className="text-white/40">:</span>
+                  <div className="flex items-center gap-1 bg-black/30 px-2 py-0.5 rounded border border-white/10 shadow-inner">
+                    <span className="text-emerald-200 text-sm font-black">{String(timeLeft.hours).padStart(2, '0')}</span>
+                    <span className="text-[10px] text-white/70">h</span>
+                  </div>
+                  <span className="text-white/40">:</span>
+                  <div className="flex items-center gap-1 bg-black/30 px-2 py-0.5 rounded border border-white/10 shadow-inner">
+                    <span className="text-emerald-200 text-sm font-black">{String(timeLeft.minutes).padStart(2, '0')}</span>
+                    <span className="text-[10px] text-white/70">m</span>
+                  </div>
+                  <span className="text-white/40">:</span>
+                  <div className="flex items-center gap-1 bg-black/30 px-2 py-0.5 rounded border border-white/10 shadow-inner">
+                    <span className="text-emerald-200 text-sm font-black">{String(timeLeft.seconds).padStart(2, '0')}</span>
+                    <span className="text-[10px] text-white/70">s</span>
+                  </div>
+                </div>
+              ) : (
+                <span className="font-bold text-emerald-200">{daysRemaining} Days Left</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-shrink-0">
+          <Link
+            href="/billing"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-white px-3.5 text-xs font-extrabold text-emerald-700 shadow-sm hover:bg-emerald-50 transition-all active:scale-95"
+          >
+            <span>Manage Plan</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          <button
+            onClick={() => setDismissed(true)}
+            aria-label="Dismiss plan banner"
+            className="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    );
   }
 
   // Expired banner (always persistent, cannot be dismissed)

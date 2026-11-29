@@ -84,6 +84,13 @@ export async function POST(req: Request) {
       }
     }
 
+    if (!isDemo && !orderData) {
+      return NextResponse.json(
+        { error: 'Order record not found for this account.' },
+        { status: 404 }
+      );
+    }
+
     const targetType = orderData?.type || type || 'subscription';
     const targetPlanId = orderData?.planId || plan_id || 'essential';
     const targetBillingCycle = orderData?.metadata?.billing_cycle || billing_cycle || 'monthly';
@@ -117,10 +124,11 @@ export async function POST(req: Request) {
 
     if (targetType === 'subscription') {
       const daysToAdd = targetBillingCycle === 'yearly' ? 365 : 30;
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + daysToAdd);
+      const startedAt = new Date();
+      const expiresAt = new Date(startedAt.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
 
       const normalizedPlanId = targetPlanId === 'all-in-one' ? 'allinone' : targetPlanId;
+      const startedAtIso = startedAt.toISOString();
       const expiresAtIso = expiresAt.toISOString();
 
       await accountRef.update({
@@ -128,9 +136,10 @@ export async function POST(req: Request) {
         subscription_plan: normalizedPlanId,
         subscriptionStatus: 'active',
         subscription_status: 'active',
+        subscriptionStartedAt: startedAtIso,
+        subscription_started_at: startedAtIso,
         subscriptionExpiresAt: expiresAtIso,
         subscription_expires_at: expiresAtIso,
-        subscriptionStartedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else if (targetType === 'wallet_topup') {

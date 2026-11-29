@@ -19,7 +19,7 @@ import { PageLoader } from "@/components/ui/page-loader";
 
 function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const { user, loading, isSuperAdmin } = useAuth();
-  const { status, isActive, loading: subLoading } = useSubscription();
+  const { status, isActive, loading: subLoading, subscriptionExpiresAt } = useSubscription();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -49,7 +49,9 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
 
   if (!user) return null;
 
-  const showTrialBanner = (status === 'trial' || status === 'expired') && !pathname.startsWith('/billing');
+  const showTrialBanner =
+    (status === 'trial' || status === 'expired' || (status === 'active' && Boolean(subscriptionExpiresAt))) &&
+    !pathname.startsWith('/billing');
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
