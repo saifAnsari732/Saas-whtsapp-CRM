@@ -571,10 +571,23 @@ export async function sendMessageToConversation(
 
     if (lastError) throw lastError;
   } catch (err) {
-    const message =
+    const rawMessage =
       err instanceof Error ? err.message : 'Unknown Meta API error';
-    console.error('[send-message] Meta send failed for all variants:', message);
-    throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
+    console.error('[send-message] Meta send failed for all variants:', rawMessage);
+
+    // Provide crystal-clear actionable guidance for Meta billing/payment issues
+    let userFacingMessage = rawMessage;
+    if (
+      /131042|payment|credit line|payment method|billing/i.test(rawMessage)
+    ) {
+      userFacingMessage =
+        'Meta Cloud API Billing Error: Your WhatsApp Business Account requires a payment method (Credit/Debit Card) in Meta Business Manager to send outbound messages. Please add a payment card under Meta Business Settings > Billing & Payments.';
+    } else if (/131056|template not approved|template is paused/i.test(rawMessage)) {
+      userFacingMessage =
+        'Meta Cloud API Template Error: This template is either paused, rejected, or pending review by Meta.';
+    }
+
+    throw new SendMessageError('meta_error', `Meta API error: ${userFacingMessage}`, 502);
   }
 
   if (workingPhone !== sanitizedPhone) {

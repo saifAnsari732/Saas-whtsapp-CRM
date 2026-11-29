@@ -57,6 +57,13 @@ export function WhatsAppConfig() {
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('unknown');
   const [resetReason, setResetReason] = useState<ResetReason>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [paymentStatus, setPaymentStatus] = useState<{
+    has_payment_method: boolean;
+    primary_funding_id: string | null;
+    currency: string;
+    payment_settings_url: string;
+    message: string;
+  } | null>(null);
   // Guards against re-hydrating the form when the load effect below
   // re-runs for reasons unrelated to actually switching accounts —
   // e.g. Supabase's onAuthStateChange fires a token refresh (new
@@ -148,6 +155,12 @@ export function WhatsAppConfig() {
       }
 
       setRegistrationProbe(null);
+
+      if (payload.payment_status) {
+        setPaymentStatus(payload.payment_status);
+      } else {
+        setPaymentStatus(null);
+      }
 
       if (payload.connected) {
         setConnectionStatus('connected');
@@ -364,6 +377,12 @@ export function WhatsAppConfig() {
       setTesting(true);
       const res = await fetch('/api/whatsapp/config', { method: 'GET' });
       const payload = await res.json();
+
+      if (payload.payment_status) {
+        setPaymentStatus(payload.payment_status);
+      } else {
+        setPaymentStatus(null);
+      }
 
       if (payload.connected) {
         setConnectionStatus('connected');
@@ -636,6 +655,51 @@ export function WhatsAppConfig() {
                 t('notConnectedDesc')}
           </AlertDescription>
         </Alert>
+
+        {/* Meta Billing & Payment Method Guard */}
+        {config && paymentStatus && (
+          <Alert
+            className={
+              paymentStatus.has_payment_method
+                ? 'bg-emerald-950/20 border-emerald-700/40'
+                : 'bg-amber-950/30 border-amber-600/50'
+            }
+          >
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  {paymentStatus.has_payment_method ? (
+                    <CheckCircle2 className="size-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="size-4 text-amber-400 shrink-0" />
+                  )}
+                  <AlertTitle
+                    className={
+                      'mb-0 text-sm font-semibold ' +
+                      (paymentStatus.has_payment_method ? 'text-emerald-200' : 'text-amber-200')
+                    }
+                  >
+                    {paymentStatus.has_payment_method
+                      ? 'Meta Payment Method Active'
+                      : 'Meta Payment Method Not Added (Credit/Debit Card Required for Bulk)'}
+                  </AlertTitle>
+                </div>
+                <AlertDescription className="text-xs text-muted-foreground leading-relaxed pt-1">
+                  {paymentStatus.message}
+                </AlertDescription>
+              </div>
+              <a
+                href={paymentStatus.payment_settings_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-md bg-secondary hover:bg-secondary/80 text-foreground border border-border shrink-0 transition-colors"
+              >
+                <span>Add Card in Meta Billing Hub</span>
+                <ExternalLink className="size-3" />
+              </a>
+            </div>
+          </Alert>
+        )}
 
         {/* Registration Status — the "is it actually live?" check.
             Credentials being valid is necessary but not sufficient;

@@ -391,7 +391,10 @@ export async function runBackgroundLoop(broadcastId: string, payload?: any) {
           console.log(`[runBackgroundLoop] Sent to ${sanitized}, wamid: ${result.messageId}`);
         } catch (sendErr: any) {
           failedCount++;
-          const errMsg = sendErr?.message || 'Meta API error';
+          let errMsg = sendErr?.message || 'Meta API error';
+          if (/131042|payment|credit line|payment method|billing/i.test(errMsg)) {
+            errMsg = 'Meta Payment Error: Credit/Debit card missing in Meta Business Manager. Add payment card to send paid broadcast.';
+          }
           console.error(`[runBackgroundLoop] Send failed for ${sanitized}:`, errMsg);
 
           const recRef = recDocsMap.get(recipient.id);

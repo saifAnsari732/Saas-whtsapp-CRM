@@ -194,7 +194,7 @@ export async function GET(request: Request) {
           const now = Math.floor(Date.now() / 1000)
           const sevenDaysAgo = now - 7 * 86400
           const wabaRes = await fetch(
-            `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=id,name,business_verification_status,account_review_status,ownership_type,analytics.start(${sevenDaysAgo}).end(${now}).granularity(DAY)`,
+            `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=id,name,business_verification_status,account_review_status,ownership_type,primary_funding_id,currency,analytics.start(${sevenDaysAgo}).end(${now}).granularity(DAY)`,
             { headers: { Authorization: `Bearer ${effectiveToken}` } }
           )
           if (wabaRes.ok) {
@@ -355,6 +355,19 @@ export async function GET(request: Request) {
       upgrade_requirements: upgradeRequirements,
     }
 
+    const hasPaymentMethod = Boolean(wabaInfo?.primary_funding_id)
+    const paymentStatus = {
+      has_payment_method: hasPaymentMethod,
+      primary_funding_id: wabaInfo?.primary_funding_id || null,
+      currency: wabaInfo?.currency || 'INR',
+      payment_settings_url: mappedConfig.waba_id
+        ? `https://business.facebook.com/billing_hub/payment_settings?business_id=${wabaInfo?.owner_business_info?.id || ''}&asset_id=${mappedConfig.waba_id}`
+        : 'https://business.facebook.com/billing_hub/payment_settings',
+      message: hasPaymentMethod
+        ? 'Meta Payment Method (Credit/Debit Card) is linked. Paid broadcasts will deduct directly from Meta.'
+        : 'No payment method linked to Meta WhatsApp Account. Free tier permits up to 250 conversations/day, but bulk paid broadcasts require adding a card in Meta Business Manager.',
+    }
+
     if (phoneInfo) {
       return NextResponse.json({
         connected: true,
@@ -362,6 +375,7 @@ export async function GET(request: Request) {
         phone_info: phoneInfo,
         waba_info: wabaInfo,
         messaging_limit: messagingLimit,
+        payment_status: paymentStatus,
       })
     }
 
