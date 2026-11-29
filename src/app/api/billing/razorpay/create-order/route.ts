@@ -125,44 +125,13 @@ export async function POST(req: Request) {
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
     if (!keyId || !keySecret) {
-      const demoOrderId = `order_demo_${Date.now()}`;
-      try {
-        await db.collection('accounts').doc(accountId).collection('billing_orders').add({
-          orderId: demoOrderId,
-          amount: total_amount,
-          currency: 'INR',
-          planId: plan_id || 'essential',
-          type,
-          status: 'created',
-          metadata: {
-            billing_cycle,
-            gst_amount,
-            original_price,
-            discount_amount,
-            final_price: price,
-            coupon: applied_coupon,
-            is_demo: true,
-          },
-          createdAt: FieldValue.serverTimestamp(),
-        });
-      } catch (dbErr) {
-        console.warn('[Razorpay Demo Order] Insert warning:', dbErr);
-      }
-
-      return NextResponse.json({
-        order_id: demoOrderId,
-        amount: total_amount,
-        currency: 'INR',
-        is_demo: true,
-        message: 'Razorpay demo fallback mode active.',
-        plan: {
-          id: planData.id,
-          name: planData.name,
-          price,
-          original_price,
-          billing_cycle,
+      return NextResponse.json(
+        {
+          error:
+            'Razorpay keys are not configured on the server. Please set NEXT_PUBLIC_RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel Environment Variables.',
         },
-      });
+        { status: 503 }
+      );
     }
 
     const authHeader = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
@@ -180,23 +149,16 @@ export async function POST(req: Request) {
     });
 
     if (!rzpResponse.ok) {
-      const errorData = await rzpResponse.json();
+      const errorData = await rzpResponse.json().catch(() => ({}));
       console.error('[Razorpay Order Creation Failed]', errorData);
-      const demoOrderId = `order_demo_${Date.now()}`;
-      return NextResponse.json({
-        order_id: demoOrderId,
-        amount: total_amount,
-        currency: 'INR',
-        is_demo: true,
-        message: errorData.error?.description || 'Gateway error. Fallback demo order active.',
-        plan: {
-          id: planData.id,
-          name: planData.name,
-          price,
-          original_price,
-          billing_cycle,
+      return NextResponse.json(
+        {
+          error:
+            errorData?.error?.description ||
+            `Razorpay gateway error (${rzpResponse.status}). Please check your Razorpay API keys.`,
         },
-      });
+        { status: 502 }
+      );
     }
 
     const order = await rzpResponse.json();
