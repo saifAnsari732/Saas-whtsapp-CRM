@@ -51,10 +51,10 @@ The system enforces a clean, strict separation between **Platform Admin (Super A
 | Plan Tier | Price | Messaging Quota | Contacts | Agents | Allowed Features | Excluded Features |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **5-Day Free Trial** | Free | 5,000 | 2,500 | 3 | **ALL FEATURES 100% ENABLED** (Cloud API, QR Coexistence, Broadcasts, Automations, Flows, AI Reply, CRM Pipelines) | None |
-| **Starter** | ₹10 / mo | 2,000 | 2,000 | 1 | WhatsApp Cloud API, Live Shared Inbox, Contacts, Templates | QR Coexistence, Automations, Flows, AI Reply, Deals Pipeline |
-| **Essential** | ₹999 / mo | 15,000 | 15,000 | 5 | Cloud API, QR Coexistence, Live Shared Inbox, Bulk Broadcasts, Automations, CRM Pipelines | Visual Flows, AI Reply Assistant |
-| **Growth** | ₹1,999 / mo | 50,000 | Unlimited | 15 | Cloud API, QR Coexistence, Broadcasts, Automations, Visual Flow Builder, AI Auto-Reply, Pipelines | None |
-| **All-In-One Enterprise** | ₹3,999 / mo | Unlimited | Unlimited | Unlimited | Unlimited Everything, Dedicated Manager, Custom Integrations, Mobile App Support | None |
+| **Coexistence (QR Only)** | ₹499 / mo | 10,000 | 5,000 | 2 | **WhatsApp Phone QR Coexistence Engine**, Phone + Web Simultaneous Usage, Direct Number & Group Broadcasts, Live Shared Inbox (2 Agents) | Cloud API Templates, No-Code Flow Builder, AI Automation |
+| **Essential** | ₹699 / mo | 15,000 | 15,000 | 5 | Cloud API, QR Coexistence, Live Shared Inbox, Bulk Broadcasts, No-Code Flow Builder, CRM Pipelines | AI Automation Suite, Developer API |
+| **Growth (Most Popular)** | ₹2,499 / mo | 50,000 | Unlimited | 15 | Cloud API, QR Coexistence, Broadcasts, Automations, Visual Flow Builder, AI Auto-Reply, Pipelines, **Developer REST API Integration, Instant WhatsApp OTP Send System** | None |
+| **All-In-One Enterprise** | ₹2,999 / mo | Unlimited | Unlimited | Unlimited | Unlimited Everything, Dedicated Manager, Custom Integrations, **Full Developer API + Webhooks, High-Priority OTP & Transactional Speed**, Mobile App Support | None |
 | **Platform Super Admin** | Free | Unlimited | Unlimited | Unlimited | Unrestricted master access to all features and admin console | None |
 
 ---

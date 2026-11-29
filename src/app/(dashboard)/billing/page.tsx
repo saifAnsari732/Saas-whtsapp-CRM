@@ -14,9 +14,30 @@ import { Input } from "@/components/ui/input";
 // Default Plan data that matches landing page
 const DEFAULT_PLANS = [
   {
+    id: "coexistence",
+    name: "Coexistence (QR Only)",
+    price: 499,
+    gradient: "from-sky-500 to-cyan-600",
+    popular: false,
+    services: [
+      { name: "WhatsApp Phone QR", icon: MessageSquare, value: "Companion", included: true },
+      { name: "Live Shared Inbox", icon: Globe, value: "2 Agents FREE", included: true },
+      { name: "Group Broadcaster", icon: Search, value: "Direct Groups", included: true },
+      { name: "Direct Number Broadcast", icon: Bot, value: "10K msg", included: true },
+      { name: "Anti-Ban Smart Pacing", icon: Workflow, value: "Protected", included: true },
+    ],
+    features: [
+      "1 WhatsApp Phone Number (QR Scan)",
+      "Both Phone & CRM App Work Simultaneously",
+      "Send to WhatsApp Groups & Personal Contacts",
+      "No Meta Approval or Card Needed",
+      "Shared Inbox for 2 Agents"
+    ]
+  },
+  {
     id: "essential",
     name: "Essential",
-    price: 999,
+    price: 699,
     gradient: "from-emerald-500 to-teal-600",
     popular: false,
     services: [
@@ -25,7 +46,6 @@ const DEFAULT_PLANS = [
       { name: "AI Chat Agent Engine", icon: BrainCircuit, value: "1K Credits", included: true },
       { name: "Team Shared Inbox", icon: Globe, value: "5 Agents FREE", included: true },
       { name: "E-Commerce Catalog", icon: Search, value: "Included", included: true },
-      { name: "AI Automations", icon: Workflow, value: "Included", included: true },
     ],
     features: [
       "2 WhatsApp Numbers (API + QR)",
@@ -38,7 +58,7 @@ const DEFAULT_PLANS = [
   {
     id: "growth",
     name: "Growth",
-    price: 1999,
+    price: 2499,
     gradient: "from-[var(--color-navy)] to-[#0f172a]",
     popular: true,
     services: [
@@ -51,6 +71,8 @@ const DEFAULT_PLANS = [
     ],
     features: [
       "3 WhatsApp Numbers (API + QR)",
+      "Developer REST API Integration",
+      "Instant WhatsApp OTP Send System",
       "UNLIMITED Contacts & Attributes",
       "15 Team Agents Included FREE",
       "Smart Auto-Routing & Retargeting",
@@ -60,7 +82,7 @@ const DEFAULT_PLANS = [
   {
     id: "allinone",
     name: "All-In-One Enterprise",
-    price: 3999,
+    price: 2999,
     gradient: "from-purple-500 to-violet-600",
     popular: false,
     services: [
@@ -73,6 +95,8 @@ const DEFAULT_PLANS = [
     ],
     features: [
       "UNLIMITED WhatsApp Numbers",
+      "Developer REST API + Custom Webhooks",
+      "High-Priority OTP & Transactional Speed",
       "UNLIMITED Contacts & Speed",
       "UNLIMITED Team Agents",
       "Number Masking & IP Whitelist",
@@ -490,7 +514,7 @@ export default function BillingPage() {
           </div>
         </div>
         
-        <div className="grid md:grid-cols-3 gap-4 items-start mt-4 max-w-5xl mx-auto">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 items-start mt-4 max-w-7xl mx-auto">
           {plansData.map((plan, i) => {
             const isCurrentPlan = currentPlan === plan.id;
             const originalPrice = isYearly ? Math.round(plan.price * 0.95 * 12) : plan.price;
@@ -546,9 +570,15 @@ export default function BillingPage() {
                       <span className="text-3xl font-black tracking-tight text-white">₹{originalPrice.toLocaleString()}</span>
                     )}
                     <span className="text-xs font-medium mb-1 text-white/80">
-                      {period}
+                      {isYearly ? "/year" : "/mo"}
                     </span>
                   </div>
+
+                  {isYearly && (
+                    <div className="mt-1 text-[11px] text-white/90 font-medium">
+                      (Effective ₹{Math.round(plan.price * 0.95).toLocaleString()}/mo • 5% Save)
+                    </div>
+                  )}
 
                   {appliedCoupon && couponDiscountAmount > 0 && (
                     <div className="mt-1">

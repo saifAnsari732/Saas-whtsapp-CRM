@@ -71,10 +71,51 @@ export const PLAN_CONFIGS: Record<string, PlanFeatureConfig> = {
     badge: 'Free Trial'
   },
 
+  coexistence: {
+    id: 'coexistence',
+    name: 'Coexistence QR Only',
+    price: 499,
+    period: 'month',
+    maxMessages: 10000,
+    maxContacts: 5000,
+    maxAgents: 2,
+    features: {
+      metaApi: false,
+      qrCoexistence: true,
+      sharedInbox: true,
+      broadcasts: true,
+      automations: false,
+      flows: false,
+      aiReply: false,
+      pipelines: true,
+      templates: false,
+      webhooks: false,
+      exportContacts: true,
+      prioritySupport: false
+    },
+    allowedRoutes: [
+      '/dashboard',
+      '/inbox',
+      '/dashboard/chats',
+      '/dashboard/coexistence',
+      '/broadcasts',
+      '/broadcasts/new',
+      '/keyword-flows',
+      '/contacts',
+      '/pipelines',
+      '/notifications',
+      '/billing',
+      '/settings',
+      '/profile'
+    ],
+    description: 'Dedicated QR Coexistence Engine for personal/business WhatsApp, Live Shared Inbox, & Group Broadcasts.',
+    badge: 'QR Only'
+  },
+
   essential: {
     id: 'essential',
     name: 'Essential Plan',
-    price: 999,
+    price: 699,
     period: 'month',
     maxMessages: 15000,
     maxContacts: 15000,
@@ -84,9 +125,9 @@ export const PLAN_CONFIGS: Record<string, PlanFeatureConfig> = {
       qrCoexistence: true,
       sharedInbox: true,
       broadcasts: true,
-      automations: true,
+      automations: false,
       flows: true,
-      aiReply: true,
+      aiReply: false,
       pipelines: true,
       templates: true,
       webhooks: true,
@@ -118,7 +159,7 @@ export const PLAN_CONFIGS: Record<string, PlanFeatureConfig> = {
   growth: {
     id: 'growth',
     name: 'Growth Plan',
-    price: 1999,
+    price: 2499,
     period: 'month',
     maxMessages: 50000,
     maxContacts: -1, // Unlimited
@@ -156,14 +197,14 @@ export const PLAN_CONFIGS: Record<string, PlanFeatureConfig> = {
       '/settings',
       '/profile'
     ],
-    description: '3 WhatsApp Numbers, 15 Agents FREE, 50,000 Messages, Unlimited Contacts & Smart Routing.',
+    description: '3 WhatsApp Numbers, 15 Agents FREE, 50,000 Messages, Developer REST API Integration & OTP Send Engine.',
     badge: 'Growth'
   },
 
   allinone: {
     id: 'allinone',
     name: 'All-In-One Enterprise',
-    price: 3999,
+    price: 2999,
     period: 'month',
     maxMessages: -1, // Unlimited
     maxContacts: -1, // Unlimited

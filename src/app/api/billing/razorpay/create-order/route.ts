@@ -4,10 +4,11 @@ import { getFirebaseUser } from '@/lib/firebase/auth-helper';
 import { FieldValue } from 'firebase-admin/firestore';
 
 const PLAN_PRICES_PAISE: Record<string, { name: string; monthly: number; yearly: number }> = {
-  essential: { name: 'Essential', monthly: 99900, yearly: 1138800 },
-  growth: { name: 'Growth', monthly: 199900, yearly: 2278800 },
-  allinone: { name: 'All-In-One', monthly: 399900, yearly: 4558800 },
-  'all-in-one': { name: 'All-In-One', monthly: 399900, yearly: 4558800 },
+  coexistence: { name: 'Coexistence QR Only', monthly: 49900, yearly: 568800 },
+  essential: { name: 'Essential', monthly: 69900, yearly: 796800 },
+  growth: { name: 'Growth', monthly: 249900, yearly: 2848800 },
+  allinone: { name: 'All-In-One Enterprise', monthly: 299900, yearly: 3418800 },
+  'all-in-one': { name: 'All-In-One Enterprise', monthly: 299900, yearly: 3418800 },
 };
 
 export async function POST(req: Request) {

@@ -36,10 +36,33 @@ interface Plan {
 
 const plans: Plan[] = [
   {
+    id: "coexistence",
+    name: "Coexistence (QR Only)",
+    monthlyPrice: 499,
+    yearlyPrice: 474,
+    headerBg: "bg-[#0284c7]", // Vibrant Sky/Cyan Blue
+    btnBg: "bg-slate-100 hover:bg-slate-200 text-slate-800",
+    popular: false,
+    services: [
+      { name: "WhatsApp Phone QR", icon: MessageSquare, value: "Linked Companion", included: true },
+      { name: "Live Shared Inbox", icon: Globe, value: "2 Agents FREE", included: true },
+      { name: "WhatsApp Group Broadcast", icon: Search, value: "Direct Groups", included: true },
+      { name: "Direct Number Broadcast", icon: Bot, value: "10K msg", included: true },
+      { name: "Anti-Ban Smart Pacing", icon: Workflow, value: "Protected", included: true },
+    ],
+    features: [
+      "1 WhatsApp Phone Number (QR Scan)",
+      "Both Phone & CRM App Work Simultaneously",
+      "Send to WhatsApp Groups & Personal Contacts",
+      "No Meta Approval or Card Needed",
+      "Shared Inbox for 2 Agents",
+    ],
+  },
+  {
     id: "essential",
     name: "Essential",
-    monthlyPrice: 999,
-    yearlyPrice: 949,
+    monthlyPrice: 699,
+    yearlyPrice: 664,
     headerBg: "bg-[#00A884]", // Vibrant Emerald WhatsApp Green
     btnBg: "bg-slate-100 hover:bg-slate-200 text-slate-800",
     popular: false,
@@ -49,7 +72,6 @@ const plans: Plan[] = [
       { name: "AI Chat Agent Engine", icon: BrainCircuit, value: "1K Credits", included: true },
       { name: "Team Shared Inbox", icon: Globe, value: "5 Agents FREE", included: true },
       { name: "E-Commerce & Catalog", icon: Search, value: "Full Catalog", included: true },
-      { name: "AI Automation Suite", icon: Workflow, value: "Included", included: true },
     ],
     features: [
       "2 WhatsApp Numbers (API + QR)",
@@ -62,8 +84,8 @@ const plans: Plan[] = [
   {
     id: "growth",
     name: "Growth",
-    monthlyPrice: 1999,
-    yearlyPrice: 1899,
+    monthlyPrice: 2499,
+    yearlyPrice: 2374,
     headerBg: "bg-[#111c24]", // Sleek Deep Navy/Charcoal
     btnBg: "bg-[#00A884] hover:bg-[#008f70] text-white",
     popular: true,
@@ -77,6 +99,8 @@ const plans: Plan[] = [
     ],
     features: [
       "3 WhatsApp Numbers (API + QR)",
+      "Developer REST API Integration",
+      "Instant WhatsApp OTP Send System",
       "UNLIMITED Contacts & Attributes",
       "15 Team Agents Included FREE",
       "Smart Auto-Routing & Retargeting",
@@ -86,8 +110,8 @@ const plans: Plan[] = [
   {
     id: "all-in-one",
     name: "All-In-One Enterprise",
-    monthlyPrice: 3999,
-    yearlyPrice: 3799,
+    monthlyPrice: 2999,
+    yearlyPrice: 2849,
     headerBg: "bg-[#8b3cfc]", // Vibrant Violet Purple
     btnBg: "bg-slate-100 hover:bg-slate-200 text-slate-800",
     popular: false,
@@ -101,6 +125,8 @@ const plans: Plan[] = [
     ],
     features: [
       "UNLIMITED WhatsApp Numbers",
+      "Developer REST API + Custom Webhooks",
+      "High-Priority OTP & Transactional Speed",
       "UNLIMITED Contacts & Speed",
       "UNLIMITED Team Agents",
       "Number Masking & IP Whitelist",
@@ -154,8 +180,8 @@ export default function PricingSection() {
           </div>
         </div>
 
-        {/* 3 Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch max-w-6xl mx-auto">
+        {/* Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch max-w-7xl mx-auto">
           {plans.map((plan) => {
             const price = isYearly ? plan.yearlyPrice : plan.monthlyPrice;
 
@@ -185,10 +211,18 @@ export default function PricingSection() {
 
                   <div className="flex items-baseline gap-1 mt-2">
                     <span className="text-4xl font-extrabold tracking-tight">
-                      ₹{price.toLocaleString()}
+                      ₹{(isYearly ? plan.yearlyPrice * 12 : plan.monthlyPrice).toLocaleString()}
                     </span>
-                    <span className="text-sm font-medium text-white/80">/mo</span>
+                    <span className="text-sm font-medium text-white/80">
+                      {isYearly ? "/year" : "/mo"}
+                    </span>
                   </div>
+
+                  {isYearly && (
+                    <div className="mt-1 text-xs text-white/90 font-medium">
+                      (Effective ₹{plan.yearlyPrice.toLocaleString()}/mo • 5% Save)
+                    </div>
+                  )}
                 </div>
 
                 {/* Bottom Body */}

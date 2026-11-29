@@ -49,56 +49,34 @@ function SignupPageInner() {
 
     try {
       const auth = getClientAuth();
-      const db = getClientDb();
 
       // Create Firebase Auth user
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       await updateProfile(user, { displayName: fullName });
 
-      // Create account document
-      const accountRef = await addDoc(collection(db, 'accounts'), {
-        name: fullName || email,
-        ownerUserId: user.uid,
-        subscriptionStatus: 'trial',
-        subscriptionPlan: null,
-        trialEndsAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000), // 5 days trial
-        subscriptionExpiresAt: null,
-        subscriptionStartedAt: null,
-        currency: 'INR',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      // Create user profile document
-      await setDoc(doc(db, 'users', user.uid), {
-        uid: user.uid,
-        fullName: fullName,
-        email: user.email,
-        accountId: accountRef.id,
-        accountRole: 'owner',
-        avatarUrl: null,
-        role: 'user',
-        betaFeatures: [],
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      // Create wallet
-      await setDoc(doc(db, 'accounts', accountRef.id, 'wallet', 'data'), {
-        balance: 0,
-        lowBalanceAlert: 100,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-
-      // Create server session
+      // Create server session and auto-provision user/account/wallet via Admin SDK (bypasses Firestore client permission restrictions)
       const idToken = await user.getIdToken();
       await fetch('/api/auth/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({ idToken, fullName }),
       });
+
+      // Best effort client-side Firestore profile sync (silently ignore if rules reject, since server API has already securely created it)
+      try {
+        const db = getClientDb();
+        await setDoc(doc(db, 'users', user.uid), {
+          uid: user.uid,
+          fullName: fullName,
+          email: user.email,
+          accountRole: 'owner',
+          role: 'user',
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      } catch (_clientDbErr) {
+        // Safe to ignore because Admin SDK has already initialized the user and account documents
+      }
 
       setSuccess(true);
       setLoading(false);

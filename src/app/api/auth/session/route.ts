@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createSessionCookie } from '@/lib/firebase/session';
 import { getAdminAuth } from '@/lib/firebase/admin';
 
-// POST /api/auth/session — create session cookie from Firebase ID token
+// POST /api/auth/session — create session cookie from Firebase ID token and initialize user profile/account if needed
 export async function POST(req: NextRequest) {
   try {
-    const { idToken } = await req.json();
+    const { idToken, fullName } = await req.json();
     if (!idToken) return NextResponse.json({ error: 'No token provided' }, { status: 400 });
 
     let decoded: any;
@@ -15,6 +15,62 @@ export async function POST(req: NextRequest) {
       console.warn('[Auth Session] verifyIdToken warning:', vErr);
     }
 
+    const uid = decoded?.uid;
+    const email = decoded?.email || '';
+
+    // If verified UID exists, ensure user doc and account doc exist with elevated Admin SDK privileges
+    if (uid) {
+      try {
+        const { getAdminDb } = await import('@/lib/firebase/admin');
+        const db = getAdminDb();
+        const userRef = db.collection('users').doc(uid);
+        const userSnap = await userRef.get();
+
+        if (!userSnap.exists) {
+          // Create account doc
+          const accountRef = db.collection('accounts').doc();
+          const trialEnds = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000); // 5-day trial
+
+          await accountRef.set({
+            name: fullName || email || 'My Account',
+            ownerUserId: uid,
+            subscriptionStatus: 'trial',
+            subscriptionPlan: null,
+            trialEndsAt: trialEnds.toISOString(),
+            subscriptionExpiresAt: null,
+            subscriptionStartedAt: null,
+            currency: 'INR',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+
+          // Create user doc
+          await userRef.set({
+            uid,
+            fullName: fullName || email || 'User',
+            email,
+            accountId: accountRef.id,
+            accountRole: 'owner',
+            avatarUrl: null,
+            role: 'user',
+            betaFeatures: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+
+          // Create initial wallet doc
+          await accountRef.collection('wallet').doc('data').set({
+            balance: 0,
+            lowBalanceAlert: 100,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      } catch (dbErr) {
+        console.warn('[Auth Session] Profile/account provisioning fallback warning:', dbErr);
+      }
+    }
+
     let sessionCookie: string | null = null;
     try {
       sessionCookie = await createSessionCookie(idToken);
@@ -22,7 +78,7 @@ export async function POST(req: NextRequest) {
       console.warn('[Auth Session] createSessionCookie fallback:', cErr);
     }
 
-    const response = NextResponse.json({ success: true, uid: decoded?.uid || 'authenticated' });
+    const response = NextResponse.json({ success: true, uid: uid || 'authenticated' });
     
     // Set __session cookie if generated
     if (sessionCookie) {
