@@ -233,8 +233,15 @@ export default function BillingPage() {
       });
 
       if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.error || "Failed to create order");
+        const rawText = await res.text();
+        let errMessage = `Order failed (${res.status})`;
+        try {
+          const errData = JSON.parse(rawText);
+          errMessage = errData.error || errMessage;
+        } catch {
+          // Server returned HTML (e.g. 500/404 page)
+        }
+        throw new Error(errMessage);
       }
       const data = await res.json();
       
