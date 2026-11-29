@@ -12,11 +12,11 @@ import {
 } from '@/lib/rate-limit';
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
 
     const limit = checkRateLimit(
       `admin:apiKeyRevoke:${ctx.userId}`,

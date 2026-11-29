@@ -18,7 +18,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
     const { id } = await params;
 
     const body = (await request.json().catch(() => null)) as Record<
@@ -63,11 +63,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
     const { id } = await params;
 
     const db = getAdminDb();
@@ -94,11 +94,11 @@ export async function DELETE(
  * so the developer can verify their webhook receiver & HMAC signature!
  */
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
     const { id } = await params;
 
     const db = getAdminDb();

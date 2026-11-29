@@ -9,9 +9,9 @@ import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const ctx = await getCurrentAccount();
+    const ctx = await getCurrentAccount(request);
     const db = getAdminDb();
 
     const snap = await db

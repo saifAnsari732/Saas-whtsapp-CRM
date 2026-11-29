@@ -25,9 +25,9 @@ export const dynamic = 'force-dynamic';
 const MAX_NAME_LEN = 80;
 const MAX_EXPIRY_DAYS = 365;
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const ctx = await getCurrentAccount();
+    const ctx = await getCurrentAccount(request);
     const db = getAdminDb();
 
     const snap = await db
@@ -64,7 +64,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
 
     const limit = checkRateLimit(
       `admin:apiKeyCreate:${ctx.userId}`,

@@ -25,9 +25,9 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const ctx = await getCurrentAccount();
+    const ctx = await getCurrentAccount(request);
     const db = getAdminDb();
 
     const snap = await db
@@ -55,7 +55,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('admin', request);
 
     const limit = checkRateLimit(
       `admin:webhookCreate:${ctx.userId}`,

@@ -14,6 +14,7 @@
 
 import { requireApiKey, type ApiKeyContext } from '@/lib/auth/api-context';
 import { logApiRequest } from '@/lib/api-keys/store';
+import { dispatchWebhookEvent } from '@/lib/webhooks/deliver';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation';
 import {
@@ -154,6 +155,17 @@ export async function POST(request: Request) {
       to,
       messageType: type,
       durationMs: Date.now() - startedAt,
+    });
+
+    // Fire-and-forget: dispatch real-time outbound webhook event to client endpoints
+    void dispatchWebhookEvent(ctx.supabase, ctx.accountId, 'message.sent', {
+      message_id: result.messageId,
+      conversation_id: resolved.conversationId,
+      contact_id: resolved.contactId,
+      to,
+      type,
+      status: 'sent',
+      timestamp: new Date().toISOString(),
     });
 
     return ok(

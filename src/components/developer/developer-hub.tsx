@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { useAuth } from '@/hooks/use-auth';
+import { getClientAuth } from '@/lib/firebase/client';
 import {
   Activity,
   Check,
@@ -50,7 +52,6 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuth } from '@/hooks/use-auth';
 import {
   API_SCOPES,
   SCOPE_DESCRIPTIONS,
@@ -107,6 +108,22 @@ type CodeLang = 'curl' | 'nodejs' | 'python' | 'php';
 
 export function DeveloperHub() {
   const { canEditSettings } = useAuth();
+
+  const getAuthHeaders = useCallback(async () => {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    try {
+      const auth = getClientAuth();
+      const token = await auth.currentUser?.getIdToken();
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+    } catch (e) {
+      console.warn('[DeveloperHub] Failed to get auth token:', e);
+    }
+    return headers;
+  }, []);
 
   const [baseUrl, setBaseUrl] = useState('https://your-domain.com');
   useEffect(() => {
@@ -169,11 +186,12 @@ export function DeveloperHub() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
+      const headers = await getAuthHeaders();
       const [keysRes, whRes, logsRes, tmplRes] = await Promise.all([
-        fetch('/api/account/api-keys', { cache: 'no-store' }),
-        fetch('/api/account/webhooks', { cache: 'no-store' }),
-        fetch('/api/account/api-logs', { cache: 'no-store' }),
-        fetch('/api/whatsapp/templates?status=all', { cache: 'no-store' }),
+        fetch('/api/account/api-keys', { headers, cache: 'no-store' }),
+        fetch('/api/account/webhooks', { headers, cache: 'no-store' }),
+        fetch('/api/account/api-logs', { headers, cache: 'no-store' }),
+        fetch('/api/whatsapp/templates?status=all', { headers, cache: 'no-store' }),
       ]);
 
       if (keysRes.ok) {
@@ -202,7 +220,7 @@ export function DeveloperHub() {
     } finally {
       setLoading(false);
     }
-  }, [playTemplateName]);
+  }, [getAuthHeaders, playTemplateName]);
 
   useEffect(() => {
     void loadAll();
@@ -323,9 +341,10 @@ echo $response;`;
       const expiresInDays =
         expiryDays === 'never' ? undefined : Number(expiryDays);
 
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/account/api-keys', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name: keyName.trim(),
           scopes: keyScopes,
@@ -353,8 +372,10 @@ echo $response;`;
   async function handleRevokeKey(key: ApiKeyItem) {
     setRevokingId(key.id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`/api/account/api-keys/${key.id}`, {
         method: 'DELETE',
+        headers,
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -385,9 +406,10 @@ echo $response;`;
     }
     setCreatingWh(true);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch('/api/account/webhooks', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ url: whUrl.trim(), events: whEvents }),
       });
       const data = await res.json().catch(() => ({}));
@@ -407,9 +429,10 @@ echo $response;`;
 
   async function handleToggleWebhook(wh: WebhookItem, nextActive: boolean) {
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`/api/account/webhooks/${wh.id}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ is_active: nextActive }),
       });
       if (res.ok) {
@@ -427,8 +450,10 @@ echo $response;`;
 
   async function handleDeleteWebhook(wh: WebhookItem) {
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`/api/account/webhooks/${wh.id}`, {
         method: 'DELETE',
+        headers,
       });
       if (res.ok) {
         setWebhooks((prev) => prev.filter((w) => w.id !== wh.id));
@@ -440,8 +465,10 @@ echo $response;`;
   async function handlePingWebhook(wh: WebhookItem) {
     setPingingWhId(wh.id);
     try {
+      const headers = await getAuthHeaders();
       const res = await fetch(`/api/account/webhooks/${wh.id}`, {
         method: 'POST',
+        headers,
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
