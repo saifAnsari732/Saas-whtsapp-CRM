@@ -80,10 +80,18 @@ export async function GET() {
       templatesUsed,
     };
 
+    const parseDate = (val: any): Date | null => {
+      if (!val) return null;
+      if (typeof val.toDate === 'function') return val.toDate();
+      if (typeof val._seconds === 'number') return new Date(val._seconds * 1000);
+      const d = new Date(val);
+      return isNaN(d.getTime()) ? null : d;
+    };
+
     const now = new Date();
     let isActive = false;
     let daysRemaining = 0;
-    let trialEndsAtDate: Date | null = account.trial_ends_at || account.trialEndsAt ? new Date(account.trial_ends_at || account.trialEndsAt) : null;
+    let trialEndsAtDate: Date | null = parseDate(account.trial_ends_at || account.trialEndsAt);
     const hasPaidPlan = Boolean(account.subscription_plan || account.subscriptionPlan) && PAID_PLANS.includes((account.subscription_plan || account.subscriptionPlan).toLowerCase());
 
     const subscriptionStatus = account.subscription_status || account.subscriptionStatus || 'trial';
@@ -92,9 +100,8 @@ export async function GET() {
       isActive = false;
       daysRemaining = 0;
     } else if (subscriptionStatus === 'active' && hasPaidPlan) {
-      const expiresStr = account.subscription_expires_at || account.subscriptionExpiresAt;
-      if (expiresStr) {
-        const expiresAt = new Date(expiresStr);
+      const expiresAt = parseDate(account.subscription_expires_at || account.subscriptionExpiresAt);
+      if (expiresAt) {
         if (expiresAt > now) {
           isActive = true;
           daysRemaining = Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));

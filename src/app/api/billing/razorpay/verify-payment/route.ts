@@ -121,11 +121,15 @@ export async function POST(req: Request) {
       expiresAt.setDate(expiresAt.getDate() + daysToAdd);
 
       const normalizedPlanId = targetPlanId === 'all-in-one' ? 'allinone' : targetPlanId;
+      const expiresAtIso = expiresAt.toISOString();
 
       await accountRef.update({
         subscriptionPlan: normalizedPlanId,
+        subscription_plan: normalizedPlanId,
         subscriptionStatus: 'active',
-        subscriptionExpiresAt: expiresAt,
+        subscription_status: 'active',
+        subscriptionExpiresAt: expiresAtIso,
+        subscription_expires_at: expiresAtIso,
         subscriptionStartedAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       });
