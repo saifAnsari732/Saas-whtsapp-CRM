@@ -115,7 +115,7 @@ export default function TechServices() {
             transition={{ delay: 0.15 }}
             className="text-base sm:text-lg text-slate-600 font-normal leading-relaxed"
           >
-            Whether you operate in retail, healthcare, education or financial services, ChatFlyr provides customized WhatsApp automation designed to drive higher ROI.
+            Whether you operate in retail, healthcare, education or financial services, Techmine CRM provides customized WhatsApp automation designed to drive higher ROI.
           </motion.p>
         </div>
 

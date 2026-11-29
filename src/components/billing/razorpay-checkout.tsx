@@ -61,7 +61,7 @@ export function RazorpayCheckout({
       key: activeKey,
       amount: Math.round(amount * 100), // convert to paise
       currency: currency || "INR",
-      name: "ChatFlyr",
+      name: "Techmine CRM",
       description: "WhatsApp CRM Subscription & Messaging",
       order_id: orderId,
       handler: function (response: any) {

@@ -125,7 +125,7 @@ export default function HeroSection() {
 
             {/* Subtext */}
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-7 max-w-lg font-normal">
-              From WhatsApp API, Website, App, CRM to Digital Marketing, E-commerce and more — ChatFlyr gives you all the tools to automate, engage and scale your business.
+              From WhatsApp API, Website, App, CRM to Digital Marketing, E-commerce and more — Techmine CRM gives you all the tools to automate, engage and scale your business.
             </p>
 
             {/* CTA Buttons */}
@@ -207,7 +207,7 @@ export default function HeroSection() {
                     <div className="w-6 h-6 rounded-lg bg-[#00A884] flex items-center justify-center text-white text-xs font-bold">
                       C
                     </div>
-                    <span className="font-heading font-extrabold text-sm text-[#111827]">ChatFlyr</span>
+                    <span className="font-heading font-extrabold text-sm text-[#111827]">Techmine CRM</span>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -376,7 +376,7 @@ export default function HeroSection() {
                         C
                       </div>
                       <div>
-                        <span className="font-bold text-[10px] block leading-tight">ChatFlyr</span>
+                        <span className="font-bold text-[10px] block leading-tight">Techmine CRM</span>
                         <span className="text-[8px] text-emerald-100 block">Business Account</span>
                       </div>
                     </div>
@@ -386,7 +386,7 @@ export default function HeroSection() {
                   {/* Chat Content */}
                   <div className="flex-1 bg-[#efeae2] p-2 flex flex-col gap-1.5 overflow-hidden text-slate-800 text-[10px]">
                     <div className="self-start max-w-[85%] bg-white rounded-lg px-2 py-1 shadow-2xs">
-                      <span className="block text-slate-700">Hello 👋 Welcome to ChatFlyr! How can we help you today?</span>
+                      <span className="block text-slate-700">Hello 👋 Welcome to Techmine CRM! How can we help you today?</span>
                       <span className="text-[7px] text-slate-400 text-right block mt-0.5">10:24 AM</span>
                     </div>
 

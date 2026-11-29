@@ -79,8 +79,8 @@ function LoginPageInner() {
       <div className="flex flex-col items-center justify-center px-4 py-12 lg:px-8 relative z-10">
         <Link href="/" className="mb-8 flex items-center justify-center group">
           <Image
-            src="/chatflyr-logo.png"
-            alt="ChatFlyr"
+            src="/techmine-logo.png"
+            alt="Techmine CRM"
             width={300}
             height={85}
             priority
@@ -172,7 +172,7 @@ function LoginPageInner() {
       <div className="hidden lg:block relative bg-[var(--color-navy)] overflow-hidden">
         <Image
           src="/auth-login-bg.jpg"
-          alt="ChatFlyr Authentication Background"
+          alt="Techmine CRM Authentication Background"
           fill
           sizes="(max-width: 1024px) 100vw, 50vw"
           className="object-cover object-center opacity-90"

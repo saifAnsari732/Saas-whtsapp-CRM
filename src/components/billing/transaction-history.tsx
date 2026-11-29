@@ -92,7 +92,7 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
 <body>
   <div class="header">
     <div>
-      <div class="brand">ChatFlyr CRM</div>
+      <div class="brand">Techmine CRM</div>
       <div style="font-size:13px;color:#64748b;margin-top:4px;">WhatsApp Business API & Automation Platform</div>
     </div>
     <div style="text-align:right;">

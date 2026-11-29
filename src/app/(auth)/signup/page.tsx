@@ -106,7 +106,7 @@ function SignupPageInner() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--color-gray-light)] px-4 font-sans">
         <Link href="/" className="mb-8 flex items-center justify-center group">
-          <Image src="/chatflyr-logo.png" alt="ChatFlyr" width={240} height={70} priority className="h-14 sm:h-16 w-auto object-contain hover:scale-105 transition-transform" />
+          <Image src="/techmine-logo.png" alt="Techmine CRM" width={240} height={70} priority className="h-14 sm:h-16 w-auto object-contain hover:scale-105 transition-transform" />
         </Link>
         <div className="w-full max-w-[440px] rounded-[32px] border border-border/50 bg-white p-8 sm:p-12 shadow-[0_20px_60px_rgba(7,94,84,0.06)] text-center">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-[20px] bg-green-50 shadow-sm border border-green-100">
@@ -123,7 +123,7 @@ function SignupPageInner() {
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-2 bg-[var(--color-gray-light)] font-sans">
       <div className="flex flex-col items-center justify-center px-4 py-12 lg:px-8 relative z-10">
         <Link href="/" className="mb-8 flex items-center justify-center group">
-          <Image src="/chatflyr-logo.png" alt="ChatFlyr" width={300} height={85} priority className="h-16 sm:h-20 w-auto object-contain hover:scale-105 transition-transform" />
+          <Image src="/techmine-logo.png" alt="Techmine CRM" width={300} height={85} priority className="h-16 sm:h-20 w-auto object-contain hover:scale-105 transition-transform" />
         </Link>
 
         <div className="w-full max-w-[440px] rounded-[32px] border border-border/50 bg-white p-8 sm:p-12 shadow-[0_20px_60px_rgba(7,94,84,0.06)] relative">
@@ -132,7 +132,7 @@ function SignupPageInner() {
               {inviteToken ? "Create account & join" : "Create account"}
             </h1>
             <p className="text-[15px] text-gray">
-              {inviteToken ? "Sign up to accept your team invitation." : "Get started with ChatFlyr in seconds"}
+              {inviteToken ? "Sign up to accept your team invitation." : "Get started with Techmine CRM in seconds"}
             </p>
           </div>
 
@@ -178,7 +178,7 @@ function SignupPageInner() {
       </div>
 
       <div className="hidden lg:block relative bg-[var(--color-navy)] overflow-hidden">
-        <Image src="/auth-signup-bg.jpg" alt="ChatFlyr Authentication" fill className="object-cover object-center opacity-90" priority />
+        <Image src="/auth-signup-bg.jpg" alt="Techmine CRM Authentication" fill className="object-cover object-center opacity-90" priority />
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--color-green-deep)]/90 via-transparent to-transparent mix-blend-multiply"></div>
         <div className="absolute inset-0 bg-gradient-to-r from-black/50 via-transparent to-transparent mix-blend-overlay"></div>
         <div className="absolute bottom-20 left-16 right-16 text-white z-10 max-w-lg">

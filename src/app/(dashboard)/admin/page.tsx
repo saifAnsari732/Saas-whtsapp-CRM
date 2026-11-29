@@ -255,7 +255,7 @@ export default function AdminPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `chatflyr_users_export_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `Techmine CRM_users_export_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -281,7 +281,7 @@ export default function AdminPage() {
         </div>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">SuperAdmin Access Required</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Only authenticated platform administrators have permission to access the ChatFlyr Master Control Center.
+          Only authenticated platform administrators have permission to access the Techmine CRM Master Control Center.
         </p>
       </div>
     );
@@ -323,7 +323,7 @@ export default function AdminPage() {
             </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white flex items-center gap-3">
               <Crown className="h-8 w-8 text-emerald-400 shrink-0" />
-              ChatFlyr Master Control Platform
+              Techmine CRM Master Control Platform
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm max-w-3xl leading-relaxed">
               Complete administrative authority over all business accounts: Instant plan overrides, trial extensions, custom wallet credit issuance, account freezing, coupon generation, and WhatsApp gateway telemetry.

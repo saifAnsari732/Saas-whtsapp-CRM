@@ -8,7 +8,7 @@ export default function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-12">
           <div className="col-span-2">
             <Link href="/" className="flex items-center gap-2 mb-4">
-              <Image src="/chatflyr-logo.png" alt="ChatFlyr" width={280} height={75} className="h-16 sm:h-18 w-auto object-contain" />
+              <Image src="/techmine-logo.png" alt="Techmine CRM" width={280} height={75} className="h-16 sm:h-18 w-auto object-contain" />
             </Link>
             <p className="text-gray-500 mb-6 max-w-sm">
               The ultimate WhatsApp SaaS CRM for growing businesses. Automate, scale, and engage with your customers effortlessly.
@@ -48,7 +48,7 @@ export default function Footer() {
 
         <div className="pt-8 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-gray-500 text-sm">
-            © {new Date().getFullYear()} ChatFlyr. All rights reserved.
+            © {new Date().getFullYear()} Techmine CRM. All rights reserved.
           </p>
           <div className="flex items-center gap-6">
             <a href="/privacy" className="text-gray-500 hover:text-[#25D366] text-sm">Privacy Policy</a>

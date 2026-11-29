@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       coupons.push(
         { id: 'promo-saif', code: 'SAIF', discount_type: 'percentage', discount_value: 20, is_active: true, created_at: new Date().toISOString() },
         { id: 'promo-welcome10', code: 'WELCOME10', discount_type: 'percentage', discount_value: 10, is_active: true, created_at: new Date().toISOString() },
-        { id: 'promo-chatflyr50', code: 'CHATFLYR50', discount_type: 'percentage', discount_value: 50, is_active: true, created_at: new Date().toISOString() },
+        { id: 'promo-Techmine CRM50', code: 'Techmine CRM50', discount_type: 'percentage', discount_value: 50, is_active: true, created_at: new Date().toISOString() },
         { id: 'promo-flat500', code: 'FLAT500', discount_type: 'fixed', discount_value: 500, is_active: true, created_at: new Date().toISOString() }
       );
     }

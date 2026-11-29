@@ -91,7 +91,7 @@ export default function ContactSection() {
               </div>
 
               <a
-                href="https://wa.me/919511450914?text=Hi%20ChatFlyr%20Team%2C%20I%20am%20interested%20in%20WhatsApp%20API%20solutions."
+                href="https://wa.me/919511450914?text=Hi%20Techmine CRM%20Team%2C%20I%20am%20interested%20in%20WhatsApp%20API%20solutions."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 w-full py-3 px-5 rounded-2xl bg-white text-[#00A884] font-bold text-sm hover:bg-emerald-50 transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.98]"
@@ -124,8 +124,8 @@ export default function ContactSection() {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Email Address</h4>
-                  <a href="mailto:support@chatflyr.kisandigital.org" className="text-sm font-bold text-slate-900 hover:text-[#00A884] transition-colors block mt-0.5">
-                    support@chatflyr.kisandigital.org
+                  <a href="mailto:support@Techmine CRM.kisandigital.org" className="text-sm font-bold text-slate-900 hover:text-[#00A884] transition-colors block mt-0.5">
+                    support@Techmine CRM.kisandigital.org
                   </a>
                   <span className="text-xs text-slate-500 block mt-0.5">Guaranteed reply within 2 hours</span>
                 </div>

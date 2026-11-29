@@ -709,7 +709,7 @@ export default function CoexistenceSetupPage() {
     setTmplFormFooter("");
     setTmplFormButtons([
       { type: "QUICK_REPLY", text: "Interested" },
-      { type: "URL", text: "Visit Website", url: "https://chatflyr.com" }
+      { type: "URL", text: "Visit Website", url: "https://Techmine CRM.com" }
     ]);
     setTemplateEditorOpen(true);
   };
@@ -1205,7 +1205,7 @@ export default function CoexistenceSetupPage() {
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Run WhatsApp directly on your physical mobile phone while ChatFlyr CRM automates replies & group broadcasts.
+                  Run WhatsApp directly on your physical mobile phone while Techmine CRM automates replies & group broadcasts.
                 </p>
               </div>
             </div>
@@ -1292,7 +1292,7 @@ export default function CoexistenceSetupPage() {
                     Connect Your Phone QR Code
                   </CardTitle>
                   <CardDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    Pair your active WhatsApp phone number in under 10 seconds. Use your existing phone app alongside ChatFlyr CRM for 24/7 AI replies, WhatsApp group broadcasts, and automated scheduled messages at zero extra cost.
+                    Pair your active WhatsApp phone number in under 10 seconds. Use your existing phone app alongside Techmine CRM for 24/7 AI replies, WhatsApp group broadcasts, and automated scheduled messages at zero extra cost.
                   </CardDescription>
                 </div>
                 
@@ -3076,7 +3076,7 @@ export default function CoexistenceSetupPage() {
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold">Footer Text (Optional)</Label>
                   <Input
-                    placeholder="e.g. Reply STOP to unsubscribe • ChatFlyr"
+                    placeholder="e.g. Reply STOP to unsubscribe • Techmine CRM"
                     value={tmplFormFooter}
                     onChange={(e) => setTmplFormFooter(e.target.value)}
                     className="h-9 text-xs rounded-xl bg-background border-border/80"

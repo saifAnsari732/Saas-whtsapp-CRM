@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 // Secret key for HMAC-SHA256 JWT signing (uses env var or fallback)
-const JWT_SECRET_STRING = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "chatflyr_secure_jwt_secret_key_2026_enterprise_auth";
+const JWT_SECRET_STRING = process.env.JWT_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "Techmine CRM_secure_jwt_secret_key_2026_enterprise_auth";
 
 let cachedCryptoKey: CryptoKey | null = null;
 

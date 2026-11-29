@@ -137,7 +137,7 @@ export async function POST(
         contact_id: 'c_919876543210',
         whatsapp_message_id: 'wamid.TEST_PING_12345',
         content_type: 'text',
-        text: 'Hello from ChatFlyr Webhook Test Ping!',
+        text: 'Hello from Techmine Webhook Test Ping!',
       },
     });
     const tsSeconds = Math.floor(Date.now() / 1000);

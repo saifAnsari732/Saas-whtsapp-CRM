@@ -15,7 +15,7 @@ const FALLBACK_COUPONS: Record<string, { code: string; discount_type: 'percentag
   'SAIF': { code: 'SAIF', discount_type: 'fixed', discount_value: 998, is_active: true },
   'SPECIAL50': { code: 'SPECIAL50', discount_type: 'percentage', discount_value: 50, is_active: true },
   'WELCOME10': { code: 'WELCOME10', discount_type: 'percentage', discount_value: 10, is_active: true },
-  'CHATFLYR50': { code: 'CHATFLYR50', discount_type: 'percentage', discount_value: 50, is_active: true },
+  'Techmine CRM50': { code: 'Techmine CRM50', discount_type: 'percentage', discount_value: 50, is_active: true },
   'SPECIAL20': { code: 'SPECIAL20', discount_type: 'percentage', discount_value: 20, is_active: true },
   'FLAT500': { code: 'FLAT500', discount_type: 'fixed', discount_value: 500, is_active: true },
   'OFFER50': { code: 'OFFER50', discount_type: 'percentage', discount_value: 50, is_active: true },

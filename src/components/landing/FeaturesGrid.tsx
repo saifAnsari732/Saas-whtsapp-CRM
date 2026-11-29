@@ -90,7 +90,7 @@ export default function FeaturesGrid() {
             {/* Pill Badge */}
             <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E8F8F5] border border-[#D1F2EB] text-[#00A884] text-xs font-semibold mb-4 shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 fill-current" />
-              <span>Why Choose ChatFlyr?</span>
+              <span>Why Choose Techmine CRM?</span>
             </div>
 
             {/* Main Headline */}

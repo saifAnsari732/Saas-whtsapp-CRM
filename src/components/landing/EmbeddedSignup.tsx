@@ -29,7 +29,7 @@ export default function EmbeddedSignup() {
             transition={{ duration: 0.6 }}
           >
             <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-white mb-6 font-heading leading-tight">
-              Why Businesses Trust ChatFlyr
+              Why Businesses Trust Techmine CRM
             </h2>
             <p className="text-lg text-white/80 mb-10 font-sans max-w-lg">
               Join thousands of businesses that rely on our robust infrastructure and official WhatsApp integration to power their customer communications.

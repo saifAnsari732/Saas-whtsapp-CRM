@@ -3,7 +3,7 @@
 import { MessageCircle } from "lucide-react";
 
 export default function WhatsAppFloatingButton({ phoneNumber = "9511450914" }: { phoneNumber?: string }) {
-  const message = encodeURIComponent("Hello ChatFlyr Support! I want to know more about WhatsApp API.");
+  const message = encodeURIComponent("Hello Techmine CRM Support! I want to know more about WhatsApp API.");
   const whatsappUrl = `https://wa.me/91${phoneNumber}?text=${message}`;
 
   return (

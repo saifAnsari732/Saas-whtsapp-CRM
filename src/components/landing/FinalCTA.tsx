@@ -30,7 +30,7 @@ export default function FinalCTA() {
 
             {/* Main Headline */}
             <h2 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold text-white font-heading tracking-tight leading-[1.15] mb-5">
-              Supercharge Your WhatsApp Communication Today with ChatFlyr
+              Supercharge Your WhatsApp Communication Today with Techmine CRM
             </h2>
 
             {/* Subtitle with High Contrast */}
@@ -90,7 +90,7 @@ export default function FinalCTA() {
                 </div>
                 <div>
                   <h4 className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
-                    <span>ChatFlyr Business Account</span>
+                    <span>Techmine CRM Business Account</span>
                     <CheckCircle2 className="w-4 h-4 text-[#00A884]" />
                   </h4>
                   <p className="text-xs text-slate-400 font-medium">Official WhatsApp Cloud API</p>

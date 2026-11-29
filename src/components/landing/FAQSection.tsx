@@ -18,16 +18,16 @@ const faqs = [
     answer: "Message limits are based on your number's quality rating and tier. New numbers start at 1,000 business-initiated conversations per 24 hours and can scale to 10k, 100k, and unlimited as your tier upgrades.",
   },
   {
-    question: "Can I integrate ChatFlyr with my existing tools?",
-    answer: "Yes! ChatFlyr provides webhooks and a REST API that lets you seamlessly integrate with your existing CRM, eCommerce platforms, payment gateways, and other operational tools.",
+    question: "Can I integrate Techmine CRM with my existing tools?",
+    answer: "Yes! Techmine CRM provides webhooks and a REST API that lets you seamlessly integrate with your existing CRM, eCommerce platforms, payment gateways, and other operational tools.",
   },
   {
     question: "Is my data secure?",
-    answer: "Absolutely. Messages are transmitted securely using Meta's Cloud API encryption. ChatFlyr complies with standard data privacy regulations (including GDPR) and ensures your customer data is safe and private.",
+    answer: "Absolutely. Messages are transmitted securely using Meta's Cloud API encryption. Techmine CRM complies with standard data privacy regulations (including GDPR) and ensures your customer data is safe and private.",
   },
   {
     question: "What happens after the free trial?",
-    answer: "After your 14-day free trial expires, you can choose one of our flexible pricing plans to continue using ChatFlyr. No credit card is required to start the trial, and you won't be charged automatically.",
+    answer: "After your 14-day free trial expires, you can choose one of our flexible pricing plans to continue using Techmine CRM. No credit card is required to start the trial, and you won't be charged automatically.",
   },
 ];
 
@@ -46,7 +46,7 @@ export default function FAQSection() {
               Got Questions? We've Got Answers
             </h2>
             <p className="text-gray-600 mb-8 text-lg">
-              Everything you need to know about ChatFlyr and how it works. Can't find your answer? Contact our friendly support team.
+              Everything you need to know about Techmine CRM and how it works. Can't find your answer? Contact our friendly support team.
             </p>
             <button className="inline-flex items-center justify-center px-6 py-3 border border-gray-200 bg-white text-[#1A1A2E] rounded-xl font-medium hover:border-[#25D366] hover:text-[#25D366] transition-colors shadow-sm">
               Contact us

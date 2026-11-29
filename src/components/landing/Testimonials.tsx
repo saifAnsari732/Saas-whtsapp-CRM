@@ -22,7 +22,7 @@ const reviews: Review[] = [
     avatarText: "RS",
     avatarBg: "bg-amber-600",
     rating: 5,
-    text: "ChatFlyr WhatsApp automation transformed our business communication. Every customer gets an immediate reply.",
+    text: "Techmine CRM WhatsApp automation transformed our business communication. Every customer gets an immediate reply.",
   },
   {
     id: 2,
@@ -76,7 +76,7 @@ const reviews: Review[] = [
     avatarText: "AR",
     avatarBg: "bg-rose-600",
     rating: 5,
-    text: "Our conversion rate jumped from 4% to 19% after setting up automated cart recovery workflows on ChatFlyr.",
+    text: "Our conversion rate jumped from 4% to 19% after setting up automated cart recovery workflows on Techmine CRM.",
   }
 ];
 

@@ -18,13 +18,13 @@ export const DEMO_TEMPLATES = [
     category: 'Marketing',
     language: 'en_US',
     header_type: 'text',
-    header_content: 'Welcome to ChatFlyr Official WhatsApp',
+    header_content: 'Welcome to Techmine CRM Official WhatsApp',
     body_text: 'Hello {{name}}! Welcome to our official WhatsApp service. We help businesses automate leads, broadcasts, and customer support.\n\nHow can our team assist your business today?',
-    footer_text: 'ChatFlyr Automation • Reply STOP to unsubscribe',
+    footer_text: 'Techmine CRM Automation • Reply STOP to unsubscribe',
     buttons: [
       { type: 'QUICK_REPLY', text: 'Explore Features' },
       { type: 'QUICK_REPLY', text: 'Book Free Demo' },
-      { type: 'URL', text: 'Visit Website', url: 'https://chatflyr.com' }
+      { type: 'URL', text: 'Visit Website', url: 'https://Techmine CRM.com' }
     ],
     status: 'Approved'
   },
@@ -38,7 +38,7 @@ export const DEMO_TEMPLATES = [
     footer_text: 'Terms & conditions apply',
     buttons: [
       { type: 'QUICK_REPLY', text: 'Claim 30% OFF' },
-      { type: 'URL', text: 'Shop Online', url: 'https://chatflyr.com/pricing' },
+      { type: 'URL', text: 'Shop Online', url: 'https://Techmine CRM.com/pricing' },
       { type: 'PHONE_NUMBER', text: 'Call Sales', phone_number: '+919511450914' }
     ],
     status: 'Approved'
@@ -83,7 +83,7 @@ export const DEMO_TEMPLATES = [
     footer_text: 'We value your feedback',
     buttons: [
       { type: 'QUICK_REPLY', text: '5 Stars ⭐⭐⭐⭐⭐' },
-      { type: 'URL', text: 'Write Review', url: 'https://chatflyr.com/reviews' },
+      { type: 'URL', text: 'Write Review', url: 'https://Techmine CRM.com/reviews' },
       { type: 'QUICK_REPLY', text: 'Talk to Support' }
     ],
     status: 'Approved'
@@ -96,10 +96,10 @@ export const DEMO_TEMPLATES = [
     header_content: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80',
     header_media_url: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80',
     body_text: 'Dear {{name}}, celebrate this special occasion with exclusive offers! Get flat 40% OFF on all products today.\n\nReply to this message or tap below to claim your discount.',
-    footer_text: 'Limited Period Offer • ChatFlyr',
+    footer_text: 'Limited Period Offer • Techmine CRM',
     buttons: [
       { type: 'QUICK_REPLY', text: 'Claim 40% OFF 🎉' },
-      { type: 'URL', text: 'View Catalog', url: 'https://chatflyr.com' }
+      { type: 'URL', text: 'View Catalog', url: 'https://Techmine CRM.com' }
     ],
     status: 'Approved'
   }

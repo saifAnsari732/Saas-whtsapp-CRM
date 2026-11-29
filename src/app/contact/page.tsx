@@ -8,9 +8,9 @@ import WhatsAppFloatingButton from "@/components/landing/WhatsAppFloatingButton"
 import { Building2, MapPin, Phone, Mail } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Contact Us — ChatFlyr Official WhatsApp Business API & CRM",
+  title: "Contact Us — Techmine CRM Official WhatsApp Business API & CRM",
   description:
-    "Get in touch with ChatFlyr support & sales. Call or WhatsApp +91 9511450914 for WhatsApp API onboarding, custom CRM development, AI chatbots & enterprise solutions.",
+    "Get in touch with Techmine CRM support & sales. Call or WhatsApp +91 9511450914 for WhatsApp API onboarding, custom CRM development, AI chatbots & enterprise solutions.",
 };
 
 const REGIONAL_OFFICES = [
@@ -19,7 +19,7 @@ const REGIONAL_OFFICES = [
     state: "Uttar Pradesh",
     address: "Alambagh, In front of Apollo Hospital, Lucknow, UP",
     phone: "+91 9511450914",
-    email: "support@chatflyr.kisandigital.org",
+    email: "support@Techmine CRM.kisandigital.org",
   },
 ];
 

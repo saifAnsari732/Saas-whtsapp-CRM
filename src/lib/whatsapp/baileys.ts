@@ -217,7 +217,7 @@ export async function connectToWhatsApp(userId: string) {
       auth: state,
       printQRInTerminal: false,
       logger,
-      browser: ['ChatFlyr CRM', 'Chrome', '124.0.0.0'],
+      browser: ['Techmine CRM', 'Chrome', '124.0.0.0'],
       syncFullHistory: false,
       connectTimeoutMs: 90000,
       defaultQueryTimeoutMs: 90000,

@@ -35,7 +35,7 @@ interface WhatsAppPhoneMockupProps {
 }
 
 export function WhatsAppPhoneMockup({
-  businessName = 'ChatFlyr Business',
+  businessName = 'Techmine CRM Business',
   template,
   bodyText,
   headerMediaUrl,

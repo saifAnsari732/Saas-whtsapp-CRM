@@ -69,7 +69,7 @@ export default function ForgotPasswordPage() {
       <Card className="w-full max-w-md border-border bg-card">
         <CardHeader className="items-center text-center">
           <Link href="/" className="mb-4 flex items-center justify-center">
-            <Image src="/chatflyr-logo.png" alt="ChatFlyr" width={280} height={80} priority className="h-16 sm:h-18 w-auto object-contain hover:scale-105 transition-transform" />
+            <Image src="/techmine-logo.png" alt="Techmine CRM" width={280} height={80} priority className="h-16 sm:h-18 w-auto object-contain hover:scale-105 transition-transform" />
           </Link>
           <CardTitle className="text-xl text-foreground">Reset password</CardTitle>
           <CardDescription className="text-muted-foreground">

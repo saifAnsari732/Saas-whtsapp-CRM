@@ -35,7 +35,7 @@ export function CoexistenceGuide() {
   const faqs = [
     {
       q: 'What is WhatsApp Coexistence and how does it differ from Meta Cloud API?',
-      a: 'Meta Cloud API requires a separate virtual number or completely disconnects your number from the physical WhatsApp phone app. In contrast, Coexistence utilizes WhatsApp Multi-Device architecture to pair your real mobile phone with ChatFlyr CRM. You continue using WhatsApp on your phone normally, while the CRM automates 24/7 AI replies, group broadcasts, and multi-agent chats in the background.'
+      a: 'Meta Cloud API requires a separate virtual number or completely disconnects your number from the physical WhatsApp phone app. In contrast, Coexistence utilizes WhatsApp Multi-Device architecture to pair your real mobile phone with Techmine CRM. You continue using WhatsApp on your phone normally, while the CRM automates 24/7 AI replies, group broadcasts, and multi-agent chats in the background.'
     },
     {
       q: 'Will my mobile WhatsApp app log out or get disconnected?',
@@ -50,8 +50,8 @@ export function CoexistenceGuide() {
       a: 'Yes! This is the single biggest advantage of Coexistence. While Meta Official Cloud API strictly prohibits group messaging, Coexistence allows you to sync all your WhatsApp groups, send 1-click bulk announcements, and schedule automated recurring reminders to groups.'
     },
     {
-      q: 'How does ChatFlyr protect my WhatsApp account from bans?',
-      a: 'ChatFlyr Coexistence engine features an automated Anti-Ban Protection Buffer with randomized 2–5 second human-like dispatch intervals. Simply avoid blast-messaging thousands of cold unfamiliar numbers in a single day, and your account will remain safe and healthy.'
+      q: 'How does Techmine CRM protect my WhatsApp account from bans?',
+      a: 'Techmine CRM Coexistence engine features an automated Anti-Ban Protection Buffer with randomized 2–5 second human-like dispatch intervals. Simply avoid blast-messaging thousands of cold unfamiliar numbers in a single day, and your account will remain safe and healthy.'
     }
   ];
 
@@ -78,7 +78,7 @@ export function CoexistenceGuide() {
             What is WhatsApp Coexistence & How Does It Work?
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            <strong className="text-foreground font-semibold">Coexistence</strong> allows your physical WhatsApp phone app and ChatFlyr CRM to run in tandem. You never lose access to your personal mobile chats, while unlocking CRM multi-agent chat, AI smart bot auto-replies, and group broadcasts at <span className="text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md">₹0 per-message cost</span>.
+            <strong className="text-foreground font-semibold">Coexistence</strong> allows your physical WhatsApp phone app and Techmine CRM to run in tandem. You never lose access to your personal mobile chats, while unlocking CRM multi-agent chat, AI smart bot auto-replies, and group broadcasts at <span className="text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md">₹0 per-message cost</span>.
           </p>
         </div>
 

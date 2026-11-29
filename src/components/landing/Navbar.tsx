@@ -30,8 +30,8 @@ export default function Navbar() {
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5 py-1">
             <Image
-              src="/chatflyr-logo.png"
-              alt="ChatFlyr"
+              src="/techmine-logo.png"
+              alt="Techmine CRM"
               width={320}
               height={90}
               priority

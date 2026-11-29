@@ -25,16 +25,16 @@ const plusJakarta = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://chatflyr.kisandigital.org"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://Techmine CRM.kisandigital.org"),
   title: {
-    default: "ChatFlyr — Official WhatsApp Business API Platform | CRM, Automation & Bulk Messaging",
-    template: "%s | ChatFlyr",
+    default: "Techmine CRM — Official WhatsApp Business API Platform | CRM, Automation & Bulk Messaging",
+    template: "%s | Techmine CRM",
   },
   description:
-    "ChatFlyr is India's leading WhatsApp Business API platform. Send bulk WhatsApp messages, automate conversations with AI chatbots, manage contacts with CRM, build message templates, and grow your business. Official Meta partner offering WhatsApp API, website development, app development, AI automation, and digital marketing solutions in Lucknow, Delhi, Mumbai, Bangalore, Hyderabad, Pune, Noida, Gurgaon, Kolkata & Chennai.",
+    "Techmine CRM is India's leading WhatsApp Business API platform. Send bulk WhatsApp messages, automate conversations with AI chatbots, manage contacts with CRM, build message templates, and grow your business. Official Meta partner offering WhatsApp API, website development, app development, AI automation, and digital marketing solutions in Lucknow, Delhi, Mumbai, Bangalore, Hyderabad, Pune, Noida, Gurgaon, Kolkata & Chennai.",
   keywords: [
     // Core Product
-    "ChatFlyr", "WhatsApp API", "WhatsApp Business API", "WhatsApp Automation",
+    "Techmine CRM", "WhatsApp API", "WhatsApp Business API", "WhatsApp Automation",
     "WhatsApp Marketing", "WhatsApp Chatbot", "WhatsApp CRM",
     "Bulk WhatsApp Messaging", "WhatsApp Broadcast",
     // Website Development
@@ -121,18 +121,18 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    siteName: "ChatFlyr",
-    title: "ChatFlyr — Official WhatsApp Business API Platform",
+    siteName: "Techmine CRM",
+    title: "Techmine CRM — Official WhatsApp Business API Platform",
     description:
       "Send bulk WhatsApp messages, automate with AI chatbots, manage contacts with CRM. Official Meta partner for WhatsApp API, website development, app development & digital marketing.",
-    images: [{ url: "/chatflyr-logo.png", width: 1200, height: 630, alt: "ChatFlyr - WhatsApp Business API Platform" }],
+    images: [{ url: "/techmine-logo.png", width: 1200, height: 630, alt: "Techmine CRM - WhatsApp Business API Platform" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ChatFlyr — Official WhatsApp Business API Platform",
+    title: "Techmine CRM — Official WhatsApp Business API Platform",
     description:
       "India's leading WhatsApp API platform. Bulk messaging, AI chatbots, CRM, automation & more.",
-    images: ["/chatflyr-logo.png"],
+    images: ["/techmine-logo.png"],
   },
   icons: {
     icon: [

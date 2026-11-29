@@ -1615,7 +1615,7 @@ function NewBroadcastPageInner() {
 
               {/* Realistic High-End Smartphone Device Mockup */}
               <WhatsAppPhoneMockup 
-                businessName="ChatFlyr Business"
+                businessName="Techmine CRM Business"
                 template={selectedTemplate ? {
                   ...selectedTemplate,
                   header_type: isCurrentVideo ? 'video' : selectedTemplate.header_type,

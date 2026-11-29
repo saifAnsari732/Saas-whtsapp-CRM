@@ -24,7 +24,8 @@ export async function proxy(req: NextRequest) {
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
-    pathname.startsWith('/chatflyr-logo') ||
+    pathname.startsWith('/techmine') ||
+    pathname.startsWith('/icon') ||
     pathname.includes('.')
   ) {
     return NextResponse.next();

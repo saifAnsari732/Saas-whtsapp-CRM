@@ -59,7 +59,7 @@ export function interpolatePromptVariables(
     .replace(/\{\{contact\.email\}\}/g, contact?.email || '')
     .replace(/\{\{contact\.company\}\}/g, contact?.company || '')
     .replace(/\{\{contact\.tags\}\}/g, (contact?.tags || []).join(', '))
-    .replace(/\{\{business\.name\}\}/g, businessName || 'ChatFlyr')
+    .replace(/\{\{business\.name\}\}/g, businessName || 'Techmine CRM')
     .replace(/\{\{current_date\}\}/g, dateStr)
     .replace(/\{\{current_time\}\}/g, timeStr);
 }

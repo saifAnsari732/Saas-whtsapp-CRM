@@ -199,7 +199,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             close button is hidden since the sidebar is always-visible. */}
         <div className="flex h-22 shrink-0 items-center justify-between gap-2 border-b border-border  sm:px-5">
           <Link href="/dashboard" className="flex items-center ">
-            <img src="/chatflyr-logo.png" alt="ChatFlyr" className="h-3 sm:h-20 max-h-30  object-contain transition-all hover:scale-105 duration-200" />
+            <img src="/techmine-logo.png" alt="Techmine CRM" className="h-3 sm:h-20 max-h-30  object-contain transition-all hover:scale-105 duration-200" />
           </Link>
           <button
             type="button"
