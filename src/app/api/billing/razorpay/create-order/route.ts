@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { getFirebaseUser } from '@/lib/firebase/auth-helper';
+import { getCurrentAccount } from '@/lib/auth/account';
 import { FieldValue } from 'firebase-admin/firestore';
 
 const PLAN_PRICES_PAISE: Record<string, { name: string; monthly: number; yearly: number }> = {
@@ -20,7 +21,14 @@ export async function POST(req: Request) {
 
     const db = getAdminDb();
     const userDoc = await db.collection('users').doc(user.uid).get();
-    const accountId = userDoc.data()?.accountId;
+    let accountId = userDoc.data()?.accountId;
+
+    if (!accountId) {
+      try {
+        const ctx = await getCurrentAccount();
+        accountId = ctx.accountId;
+      } catch {}
+    }
 
     if (!accountId) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
@@ -113,7 +121,7 @@ export async function POST(req: Request) {
       total_amount = price + gst_amount;
     }
 
-    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    const keyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
     if (!keyId || !keySecret) {
@@ -217,6 +225,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       order_id: order.id,
+      key_id: keyId,
       amount: total_amount,
       currency: 'INR',
       gst_amount,

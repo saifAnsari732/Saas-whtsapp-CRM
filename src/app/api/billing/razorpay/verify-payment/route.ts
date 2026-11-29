@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { getFirebaseUser } from '@/lib/firebase/auth-helper';
+import { getCurrentAccount } from '@/lib/auth/account';
 import { FieldValue } from 'firebase-admin/firestore';
 import crypto from 'crypto';
 
@@ -13,7 +14,14 @@ export async function POST(req: Request) {
 
     const db = getAdminDb();
     const userDoc = await db.collection('users').doc(user.uid).get();
-    const accountId = userDoc.data()?.accountId;
+    let accountId = userDoc.data()?.accountId;
+
+    if (!accountId) {
+      try {
+        const ctx = await getCurrentAccount();
+        accountId = ctx.accountId;
+      } catch {}
+    }
 
     if (!accountId) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });

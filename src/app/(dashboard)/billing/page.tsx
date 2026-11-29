@@ -126,6 +126,7 @@ export default function BillingPage() {
     amount: number;
     type: 'subscription' | 'wallet_topup';
     planId?: string;
+    keyId?: string;
   } | null>(null);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -273,6 +274,7 @@ export default function BillingPage() {
         amount: data.amount / 100, // convert paise back to rupees for display
         type,
         planId,
+        keyId: data.key_id || razorpayKey,
       });
     } catch (error: any) {
       toast.error(error.message || "Failed to initialize payment");
@@ -773,7 +775,7 @@ export default function BillingPage() {
           orderId={checkoutData.orderId}
           amount={checkoutData.amount}
           currency="INR"
-          keyId={razorpayKey}
+          keyId={checkoutData.keyId || razorpayKey}
           onSuccess={handlePaymentSuccess}
           onClose={() => setCheckoutData(null)}
         />

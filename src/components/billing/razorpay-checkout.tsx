@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
+import { toast } from "sonner";
 
 declare global {
   interface Window {
@@ -27,6 +28,14 @@ export function RazorpayCheckout({
   keyId,
 }: RazorpayCheckoutProps) {
   const [isLoaded, setIsLoaded] = useState(false);
+  const onSuccessRef = useRef(onSuccess);
+  const onCloseRef = useRef(onClose);
+  const openedOrderRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onCloseRef.current = onClose;
+  }, [onSuccess, onClose]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.Razorpay) {
@@ -35,50 +44,61 @@ export function RazorpayCheckout({
   }, []);
 
   useEffect(() => {
-    if (isLoaded && orderId) {
-      const activeKey = keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
-
-      const options = {
-        key: activeKey,
-        amount: Math.round(amount * 100), // convert to paise
-        currency: currency || "INR",
-        name: "ChatFlyr",
-        description: "WhatsApp CRM Subscription & Messaging",
-        order_id: orderId,
-        handler: function (response: any) {
-          if (response.razorpay_payment_id && response.razorpay_signature) {
-            onSuccess(
-              response.razorpay_payment_id,
-              response.razorpay_signature
-            );
-          } else {
-            console.error("Incomplete response from Razorpay checkout", response);
-            onClose();
-          }
-        },
-        modal: {
-          ondismiss: function () {
-            onClose();
-          },
-        },
-        theme: {
-          color: "#075E54",
-        },
-      };
-
-      try {
-        const rzp = new window.Razorpay(options);
-        rzp.on("payment.failed", function (response: any) {
-          console.error("Razorpay payment failed:", response.error);
-          onClose();
-        });
-        rzp.open();
-      } catch (err) {
-        console.error("Error opening Razorpay checkout modal:", err);
-        onClose();
-      }
+    if (!isLoaded || !orderId || openedOrderRef.current === orderId) {
+      return;
     }
-  }, [isLoaded, orderId, amount, currency, onSuccess, onClose, keyId]);
+
+    const activeKey = keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+    if (!activeKey) {
+      toast.error("Razorpay Key ID is not configured.");
+      onCloseRef.current();
+      return;
+    }
+
+    openedOrderRef.current = orderId;
+
+    const options = {
+      key: activeKey,
+      amount: Math.round(amount * 100), // convert to paise
+      currency: currency || "INR",
+      name: "ChatFlyr",
+      description: "WhatsApp CRM Subscription & Messaging",
+      order_id: orderId,
+      handler: function (response: any) {
+        if (response.razorpay_payment_id && response.razorpay_signature) {
+          onSuccessRef.current(
+            response.razorpay_payment_id,
+            response.razorpay_signature
+          );
+        } else {
+          console.error("Incomplete response from Razorpay checkout", response);
+          onCloseRef.current();
+        }
+      },
+      modal: {
+        ondismiss: function () {
+          onCloseRef.current();
+        },
+      },
+      theme: {
+        color: "#075E54",
+      },
+    };
+
+    try {
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", function (response: any) {
+        console.error("Razorpay payment failed:", response.error);
+        toast.error(response.error?.description || "Razorpay payment failed.");
+        onCloseRef.current();
+      });
+      rzp.open();
+    } catch (err) {
+      console.error("Error opening Razorpay checkout modal:", err);
+      toast.error("Could not open Razorpay checkout.");
+      onCloseRef.current();
+    }
+  }, [isLoaded, orderId, amount, currency, keyId]);
 
   return (
     <>
@@ -86,6 +106,10 @@ export function RazorpayCheckout({
         src="https://checkout.razorpay.com/v1/checkout.js"
         strategy="afterInteractive"
         onLoad={() => setIsLoaded(true)}
+        onError={() => {
+          toast.error("Failed to load Razorpay checkout script.");
+          onCloseRef.current();
+        }}
       />
     </>
   );
