@@ -56,44 +56,44 @@ export function CoexistenceGuide() {
   ];
 
   return (
-    <div className="space-y-8 mt-6">
+    <div className="space-y-8 mt-6 font-poppins">
       
       {/* SECTION 1: ARCHITECTURE OVERVIEW & 3-STEP ROADMAP */}
-      <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-card p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 p-6 sm:p-8 shadow-sm space-y-6">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 px-3 py-1 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+          <Badge className="bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800 px-3 py-1 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+            <Sparkles className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
             <span>Dual-Device Sync Architecture</span>
           </Badge>
           <Badge variant="outline" className="text-muted-foreground border-border text-xs font-semibold px-2.5 py-1">
             Phone App + Cloud CRM Simultaneous
           </Badge>
-          <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20 text-xs font-bold px-2.5 py-1 ml-auto">
+          <Badge variant="outline" className="bg-blue-800/10 text-blue-800 dark:text-blue-300 border-blue-800/20 text-xs font-bold px-2.5 py-1 ml-auto">
             100% Private Session
           </Badge>
         </div>
 
         <div className="space-y-2 max-w-3xl">
-          <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
             What is WhatsApp Coexistence & How Does It Work?
           </h2>
           <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            <strong className="text-foreground font-semibold">Coexistence</strong> allows your physical WhatsApp phone app and Techmine CRM to run in tandem. You never lose access to your personal mobile chats, while unlocking CRM multi-agent chat, AI smart bot auto-replies, and group broadcasts at <span className="text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md">₹0 per-message cost</span>.
+            <strong className="text-foreground font-semibold">Coexistence</strong> allows your physical WhatsApp phone app and Techmine CRM to run in tandem. You never lose access to your personal mobile chats, while unlocking CRM multi-agent chat, AI smart bot auto-replies, and group broadcasts at <span className="text-blue-800 dark:text-blue-300 font-bold bg-blue-800/10 px-2 py-0.5 rounded-md">₹0 per-message cost</span>.
           </p>
         </div>
 
         {/* 3-STEP VISUAL WORKFLOW */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-          <div className="group rounded-2xl border border-border/80 bg-muted/20 p-5 shadow-2xs hover:border-emerald-500/40 hover:bg-card transition-all duration-200">
+          <div className="group rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 p-5 shadow-2xs hover:border-blue-800/40 hover:bg-card transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-black text-sm border border-emerald-500/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-800 text-white font-black text-sm shadow-xs">
                 01
               </div>
-              <QrCode className="h-5 w-5 text-muted-foreground group-hover:text-emerald-600 transition-colors" />
+              <QrCode className="h-5 w-5 text-muted-foreground group-hover:text-blue-800 transition-colors" />
             </div>
             <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
               <span>1-Click QR Scan</span>
-              <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold px-2 py-0.5 rounded-full">
+              <span className="text-[10px] bg-blue-800/10 text-blue-800 dark:text-blue-300 font-bold px-2 py-0.5 rounded-full">
                 &lt; 10s Setup
               </span>
             </h3>
@@ -102,16 +102,16 @@ export function CoexistenceGuide() {
             </p>
           </div>
 
-          <div className="group rounded-2xl border border-border/80 bg-muted/20 p-5 shadow-2xs hover:border-blue-500/40 hover:bg-card transition-all duration-200">
+          <div className="group rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 p-5 shadow-2xs hover:border-blue-800/40 hover:bg-card transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black text-sm border border-blue-500/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-800 text-white font-black text-sm shadow-xs">
                 02
               </div>
-              <RefreshCw className="h-5 w-5 text-muted-foreground group-hover:text-blue-600 transition-colors" />
+              <RefreshCw className="h-5 w-5 text-muted-foreground group-hover:text-blue-800 transition-colors" />
             </div>
             <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
               <span>Real-Time 2-Way Sync</span>
-              <span className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold px-2 py-0.5 rounded-full">
+              <span className="text-[10px] bg-blue-800/10 text-blue-800 dark:text-blue-300 font-bold px-2 py-0.5 rounded-full">
                 Bi-Directional
               </span>
             </h3>
@@ -120,16 +120,16 @@ export function CoexistenceGuide() {
             </p>
           </div>
 
-          <div className="group rounded-2xl border border-border/80 bg-muted/20 p-5 shadow-2xs hover:border-indigo-500/40 hover:bg-card transition-all duration-200">
+          <div className="group rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-800/20 p-5 shadow-2xs hover:border-blue-800/40 hover:bg-card transition-all duration-200">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-black text-sm border border-indigo-500/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-800 text-white font-black text-sm shadow-xs">
                 03
               </div>
-              <Zap className="h-5 w-5 text-muted-foreground group-hover:text-indigo-600 transition-colors" />
+              <Zap className="h-5 w-5 text-muted-foreground group-hover:text-blue-800 transition-colors" />
             </div>
             <h3 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
               <span>Supercharged Automations</span>
-              <span className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-bold px-2 py-0.5 rounded-full">
+              <span className="text-[10px] bg-blue-800/10 text-blue-800 dark:text-blue-300 font-bold px-2 py-0.5 rounded-full">
                 Zero Meta Fee
               </span>
             </h3>

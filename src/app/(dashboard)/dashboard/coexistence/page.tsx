@@ -1237,7 +1237,7 @@ export default function CoexistenceSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background -mt-3 sm:-mt-5 -mx-1 sm:-mx-2 pb-8">
+    <div className="min-h-screen bg-background -mt-3 sm:-mt-5 -mx-1 sm:-mx-2 pb-8 font-poppins selection:bg-blue-100 selection:text-blue-900">
       <div className="max-w-[1680px] w-full mx-auto space-y-4">
         
         {/* Top Header Card - SaaS Grade */}
@@ -1250,7 +1250,7 @@ export default function CoexistenceSetupPage() {
               </Button>
             </Link>
             <div className="flex items-center gap-3">
-              <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-xs">
+              <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-800/10 text-blue-800 dark:text-blue-400 border border-blue-800/20 shadow-xs">
                 <Smartphone className="h-5 w-5" />
                 <span className="absolute -top-1 -right-1 flex h-3 w-3">
                   <span className={cn("animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", isConnected ? "bg-emerald-400" : isChecking ? "bg-amber-400" : "bg-slate-400")} />
@@ -1261,13 +1261,13 @@ export default function CoexistenceSetupPage() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h1 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
                     <span>WhatsApp Coexistence</span>
-                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 text-[10px] uppercase font-bold tracking-wider">
+                    <Badge variant="outline" className="bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-400 border-blue-200 dark:border-blue-800 text-[10px] uppercase font-bold tracking-wider">
                       Dual-Device Sync
                     </Badge>
                   </h1>
                   {isEffectivelyConnected && connectedUser?.formattedPhone && (
-                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 px-2.5 py-0.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-                      <Phone className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                    <Badge variant="outline" className="bg-blue-800/10 text-blue-800 dark:text-blue-300 border-blue-800/30 px-2.5 py-0.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                      <Phone className="h-3 w-3 text-blue-800 dark:text-blue-400" />
                       <span>Linked: {connectedUser.formattedPhone}</span>
                       {connectedUser.name && connectedUser.name !== "WhatsApp Account" && connectedUser.name !== "WhatsApp User" && (
                         <span className="text-muted-foreground font-medium">({connectedUser.name})</span>
@@ -1286,8 +1286,8 @@ export default function CoexistenceSetupPage() {
             {isEffectivelyConnected && (
               <>
                 {lastSyncTime && (
-                  <Badge variant="outline" className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25 text-xs font-semibold">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  <Badge variant="outline" className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-800/10 text-blue-800 dark:text-blue-400 border-blue-800/25 text-xs font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-blue-800" />
                     <span>Cache Saved ({chats.length})</span>
                     <span className="text-[10px] text-muted-foreground">• {lastSyncTime}</span>
                   </Badge>
@@ -1298,7 +1298,7 @@ export default function CoexistenceSetupPage() {
                   size="sm" 
                   onClick={() => fetchChatsAndGroups(true, true)} 
                   disabled={fetchingChats}
-                  className="rounded-xl text-xs font-bold gap-1.5 border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 h-9"
+                  className="rounded-xl text-xs font-bold gap-1.5 border-blue-800/30 text-blue-800 hover:bg-blue-800/10 h-9"
                 >
                   <RefreshCw className={cn("h-3.5 w-3.5", fetchingChats && "animate-spin")} />
                   <span>{fetchingChats ? "Syncing..." : "Sync WhatsApp"}</span>
@@ -1335,7 +1335,7 @@ export default function CoexistenceSetupPage() {
         {!isEffectivelyConnected && isChecking && !qrCodeBase64 && chats.length === 0 && (
           <Card className="border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 rounded-3xl p-12 text-center shadow-xs">
             <div className="flex flex-col items-center justify-center space-y-4 max-w-md mx-auto">
-              <div className="h-16 w-16 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center border border-emerald-500/20">
+              <div className="h-16 w-16 rounded-2xl bg-blue-800/10 text-blue-800 dark:text-blue-400 flex items-center justify-center border border-blue-800/20">
                 <Loader2 className="h-8 w-8 animate-spin" />
               </div>
               <div className="space-y-1">
@@ -1348,132 +1348,276 @@ export default function CoexistenceSetupPage() {
           </Card>
         )}
 
-        {/* VIEW 1: DISCONNECTED (NO QR YET & NOT CHECKING) */}
-        {!isEffectivelyConnected && !isChecking && !qrCodeBase64 && chats.length === 0 && (
-          <Card className="relative overflow-hidden border border-border/80 bg-gradient-to-br from-card via-card to-emerald-500/[0.03] rounded-3xl shadow-sm">
-            <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
-            <CardHeader className="p-6 sm:p-8 relative z-10">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="space-y-3 max-w-2xl">
-                  <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold px-3.5 py-1 text-xs flex items-center gap-1.5 w-fit rounded-full shadow-2xs">
-                    <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Instant WhatsApp Coexistence</span>
-                  </Badge>
-                  <CardTitle className="text-2xl sm:text-3xl lg:text-4xl font-black text-foreground tracking-tight">
-                    Connect Your Phone QR Code
-                  </CardTitle>
-                  <CardDescription className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                    Pair your active WhatsApp phone number in under 10 seconds. Use your existing phone app alongside Techmine CRM for 24/7 AI replies, WhatsApp group broadcasts, and automated scheduled messages at zero extra cost.
-                  </CardDescription>
-                </div>
-                
-                <div className="flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-2xs">
-                  <QrCode className="h-10 w-10 sm:h-12 sm:w-12" />
-                </div>
-              </div>
-            </CardHeader>
-            
-            <CardContent className="p-6 sm:p-8 pt-0 space-y-6 relative z-10">
-              {/* PRIMARY ACTION BUTTON AT TOP */}
-              <div className="pt-1">
-                <Button 
-                  onClick={handleCreateInstance} 
-                  disabled={loading} 
-                  size="lg" 
-                  className="w-full bg-gradient-to-r from-emerald-600 via-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 text-sm sm:text-base rounded-2xl shadow-lg shadow-emerald-600/20 transition-all active:scale-[0.99] gap-3 cursor-pointer h-14"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Generating Secure QR Code...
-                    </>
-                  ) : (
-                    <>
-                      <QrCode className="h-5 w-5" />
-                      Generate QR Code & Connect WhatsApp Now
-                    </>
-                  )}
-                </Button>
-              </div>
+        {/* UNIFIED 2-COLUMN PAIRING CONSOLE (DISCONNECTED STATE) */}
+        {!isEffectivelyConnected && !isChecking && chats.length === 0 && (
+          <div className="space-y-4">
+            <Card className="relative overflow-hidden border border-slate-200/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 rounded-3xl shadow-sm">
+              <div className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-blue-600/10 blur-3xl" />
+              <div className="pointer-events-none absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-indigo-600/5 blur-3xl" />
 
-              {/* VALUE CARDS SHIFTED BELOW BUTTON */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 py-4 border-t border-border/80">
-                <div className="flex items-start gap-3 p-4 rounded-2xl bg-muted/20 border border-border/80 shadow-2xs hover:border-emerald-500/30 hover:bg-card transition-all">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-500/20">
-                    <CheckCircle2 className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-foreground">Simultaneous Dual Usage</h4>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                      Keep using WhatsApp on your physical phone normally while CRM automations run in the background.
-                    </p>
-                  </div>
-                </div>
-                
-                <div className="flex items-start gap-3 p-4 rounded-2xl bg-muted/20 border border-border/80 shadow-2xs hover:border-emerald-500/30 hover:bg-card transition-all">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-500/20">
-                    <ShieldCheck className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-foreground">Zero Disconnect Risk</h4>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                      Maintains your active mobile session without disrupting existing personal contacts or chat history.
-                    </p>
-                  </div>
-                </div>
-                
-                <div className="flex items-start gap-3 p-4 rounded-2xl bg-muted/20 border border-border/80 shadow-2xs hover:border-emerald-500/30 hover:bg-card transition-all">
-                  <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0 border border-emerald-500/20">
-                    <Zap className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-bold text-foreground">Instant 10-Second Setup</h4>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
-                      Scan the QR code using WhatsApp &quot;Linked Devices&quot; for instant pairing without complex API tokens.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+              <div className="p-6 sm:p-8 lg:p-10 relative z-10">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+                  
+                  {/* LEFT COLUMN: GUIDED SETUP & PRIMARY ACTION */}
+                  <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800 font-bold px-3.5 py-1 text-xs flex items-center gap-1.5 rounded-full shadow-2xs">
+                          <Sparkles className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400" />
+                          <span>Instant Dual-Device Pairing</span>
+                        </Badge>
+                        <Badge variant="outline" className="border-slate-200 dark:border-zinc-700 text-[11px] font-semibold text-muted-foreground px-2.5 py-0.5 rounded-full">
+                          Multi-Device Baileys Engine
+                        </Badge>
+                      </div>
 
-        {/* VIEW 2: DISCONNECTED (QR CODE DISPLAY) */}
-        {!isEffectivelyConnected && qrCodeBase64 && (
-          <Card className="border border-slate-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 rounded-3xl shadow-xs overflow-hidden">
-            <CardHeader className="text-center pb-2 pt-6">
-              <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 mb-3 w-fit mx-auto font-bold px-4 py-1.5 text-xs">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 mr-2 animate-pulse" />
-                WAITING FOR PHONE SCAN
-              </Badge>
-              <CardTitle className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Scan QR Code with WhatsApp</CardTitle>
-              <CardDescription className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                Open WhatsApp on your phone → Settings → Linked Devices → Link a Device
-              </CardDescription>
-            </CardHeader>
-            
-            <CardContent className="flex flex-col items-center gap-6 p-6 sm:p-8">
-              <div className="relative bg-white p-6 sm:p-8 rounded-3xl shadow-lg border border-slate-200">
-                <img src={qrCodeBase64} alt="WhatsApp QR Code" className="w-64 h-64 object-contain" />
+                      <div className="space-y-2">
+                        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+                          Connect Your WhatsApp Account
+                        </h2>
+                        <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                          Pair your WhatsApp number in under 10 seconds. Keep using WhatsApp on your physical phone normally while Techmine CRM handles 24/7 AI replies, group broadcasts, and multi-agent chats at <strong className="text-blue-800 dark:text-blue-300 font-bold">₹0 per-message fee</strong>.
+                        </p>
+                      </div>
+
+                      {/* 3-STEP ROADMAP WITH HIGH-CONTRAST ACCENTS */}
+                      <div className="space-y-3 pt-2">
+                        <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-700/60">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-blue-800 text-white font-bold text-xs shadow-xs">
+                            1
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                              Open WhatsApp on your mobile phone
+                            </h4>
+                            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                              Android: Tap the three dots (<strong className="text-slate-800 dark:text-slate-200">⋮</strong>) in the top-right corner. iPhone: Go to <strong className="text-slate-800 dark:text-slate-200">Settings (⚙️)</strong>.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-700/60">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-blue-800 text-white font-bold text-xs shadow-xs">
+                            2
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                              Select &ldquo;Linked Devices&rdquo; &rarr; &ldquo;Link a Device&rdquo;
+                            </h4>
+                            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                              Unlock your phone screen using biometric fingerprint, Face ID, or PIN if prompted.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-start gap-3.5 p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-700/60">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-blue-800 text-white font-bold text-xs shadow-xs">
+                            3
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                              Point your phone camera at the QR code
+                            </h4>
+                            <p className="text-[11px] sm:text-xs text-muted-foreground mt-0.5">
+                              Scan the pairing QR on the right. Connection detects automatically without page reload!
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* PRIMARY ACTION BUTTON IN BLUE-800 */}
+                    <div className="space-y-3 pt-2">
+                      <Button
+                        onClick={handleCreateInstance}
+                        disabled={loading}
+                        size="lg"
+                        className="w-full bg-blue-800 hover:bg-blue-900 active:bg-blue-950 text-white font-bold py-4 text-sm sm:text-base rounded-2xl shadow-xl shadow-blue-900/25 transition-all active:scale-[0.99] gap-3 cursor-pointer h-14 border border-blue-700/50"
+                      >
+                        {loading ? (
+                          <>
+                            <Loader2 className="h-5 w-5 animate-spin text-white" />
+                            <span>Generating Secure Pairing QR...</span>
+                          </>
+                        ) : qrCodeBase64 ? (
+                          <>
+                            <RefreshCw className="h-5 w-5 text-white" />
+                            <span>Refresh QR Code Now</span>
+                          </>
+                        ) : (
+                          <>
+                            <QrCode className="h-5 w-5 text-white" />
+                            <span>Generate QR Code & Connect WhatsApp</span>
+                          </>
+                        )}
+                      </Button>
+
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-[11px] text-muted-foreground pt-1">
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <Lock className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
+                          End-to-End Encrypted
+                        </span>
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <Smartphone className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
+                          Phone Stays Logged In
+                        </span>
+                        <span className="flex items-center gap-1.5 font-medium">
+                          <ShieldCheck className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
+                          Anti-Ban Safeguards
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* RIGHT COLUMN: LUXURY QR PAIRING CANVAS */}
+                  <div className="lg:col-span-5 flex flex-col items-center justify-center">
+                    <div className="w-full h-full min-h-[380px] sm:min-h-[420px] rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-gradient-to-b from-slate-50/50 via-white to-blue-50/30 dark:from-zinc-900 dark:via-zinc-900 dark:to-blue-950/20 p-6 flex flex-col items-center justify-center text-center relative overflow-hidden shadow-sm">
+                      
+                      {/* Top Pill inside canvas */}
+                      <div className="mb-4">
+                        {qrCodeBase64 ? (
+                          <Badge className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-bold px-3 py-1 text-xs flex items-center gap-2 rounded-full shadow-2xs">
+                            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-ping" />
+                            <span>WAITING FOR PHONE SCAN</span>
+                          </Badge>
+                        ) : loading ? (
+                          <Badge className="bg-blue-50 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-bold px-3 py-1 text-xs flex items-center gap-2 rounded-full shadow-2xs">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-800 dark:text-blue-300" />
+                            <span>GENERATING QR SESSION</span>
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-slate-300 border border-slate-200 dark:border-zinc-700 font-bold px-3 py-1 text-xs rounded-full">
+                            READY TO PAIR
+                          </Badge>
+                        )}
+                      </div>
+
+                      {/* Canvas Interactive Content */}
+                      {qrCodeBase64 ? (
+                        <div className="flex flex-col items-center space-y-4 w-full">
+                          <div className="relative p-4 sm:p-5 bg-white rounded-3xl shadow-xl border-2 border-blue-800/30">
+                            {/* Viewfinder 4 Corner Brackets */}
+                            <span className="absolute top-2 left-2 w-5 h-5 border-t-3 border-l-3 border-blue-800 rounded-tl-lg pointer-events-none" />
+                            <span className="absolute top-2 right-2 w-5 h-5 border-t-3 border-r-3 border-blue-800 rounded-tr-lg pointer-events-none" />
+                            <span className="absolute bottom-2 left-2 w-5 h-5 border-b-3 border-l-3 border-blue-800 rounded-bl-lg pointer-events-none" />
+                            <span className="absolute bottom-2 right-2 w-5 h-5 border-b-3 border-r-3 border-blue-800 rounded-br-lg pointer-events-none" />
+                            
+                            <img
+                              src={qrCodeBase64}
+                              alt="WhatsApp Pairing QR Code"
+                              className="w-56 h-56 sm:w-64 sm:h-64 object-contain rounded-xl select-none"
+                            />
+                          </div>
+
+                          <div className="space-y-1">
+                            <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5 font-medium">
+                              <RefreshCw className="h-3 w-3 animate-spin text-blue-800" />
+                              <span>QR refreshes automatically. Scan within 2 mins.</span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 w-full max-w-xs pt-1">
+                            <Button
+                              onClick={() => setQrCodeBase64(null)}
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 rounded-xl text-xs font-bold border-slate-200 dark:border-zinc-700 h-9"
+                            >
+                              Reset
+                            </Button>
+                            <Button
+                              onClick={handleCreateInstance}
+                              disabled={loading}
+                              size="sm"
+                              className="flex-1 rounded-xl text-xs font-bold bg-blue-800 hover:bg-blue-900 text-white h-9 shadow-xs"
+                            >
+                              <RefreshCw className={cn("h-3.5 w-3.5 mr-1.5", loading && "animate-spin")} />
+                              Refresh QR
+                            </Button>
+                          </div>
+                        </div>
+                      ) : loading ? (
+                        <div className="flex flex-col items-center justify-center space-y-4 py-8">
+                          <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-blue-800/10 text-blue-800 border-2 border-blue-800/20 shadow-md">
+                            <span className="absolute inline-flex h-full w-full rounded-3xl bg-blue-500/20 animate-ping opacity-75" />
+                            <Loader2 className="h-10 w-10 animate-spin text-blue-800" />
+                          </div>
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-sm text-slate-900 dark:text-white">Connecting with WhatsApp</h4>
+                            <p className="text-xs text-muted-foreground max-w-xs">
+                              Requesting encrypted noise handshake with WhatsApp Multi-Device server...
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          onClick={handleCreateInstance}
+                          className="group cursor-pointer flex flex-col items-center justify-center p-6 sm:p-8 rounded-3xl border-2 border-dashed border-blue-800/30 hover:border-blue-800 bg-blue-50/20 dark:bg-blue-950/10 hover:bg-blue-50/50 transition-all duration-300 w-full max-w-xs space-y-3"
+                        >
+                          <div className="relative flex h-20 w-20 items-center justify-center rounded-2xl bg-blue-800/10 text-blue-800 group-hover:bg-blue-800 group-hover:text-white group-hover:scale-105 transition-all shadow-sm">
+                            <QrCode className="h-10 w-10" />
+                          </div>
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-800 dark:group-hover:text-blue-400 transition-colors">
+                              Click to Generate QR Code
+                            </h4>
+                            <p className="text-[11px] text-muted-foreground leading-relaxed">
+                              Tap here or click the button on the left to start pairing your WhatsApp account.
+                            </p>
+                          </div>
+                          <Badge className="bg-blue-800 text-white font-bold text-[10px] px-3 py-0.5 rounded-full shadow-xs">
+                            Instant 10s Link
+                          </Badge>
+                        </div>
+                      )}
+
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* 3 VALUE CARDS ROW */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-8 mt-8 border-t border-slate-200/80 dark:border-zinc-800">
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-zinc-800/30 border border-slate-200/70 dark:border-zinc-700/60 shadow-2xs hover:border-blue-800/30 transition-all">
+                    <div className="p-2.5 rounded-xl bg-blue-800/10 text-blue-800 dark:text-blue-400 shrink-0 border border-blue-800/20">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Simultaneous Dual Usage</h4>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                        Keep using WhatsApp on your physical phone normally while CRM automations run in the background.
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-zinc-800/30 border border-slate-200/70 dark:border-zinc-700/60 shadow-2xs hover:border-blue-800/30 transition-all">
+                    <div className="p-2.5 rounded-xl bg-blue-800/10 text-blue-800 dark:text-blue-400 shrink-0 border border-blue-800/20">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Zero Disconnect Risk</h4>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                        Maintains your active mobile session without disrupting existing personal contacts or chat history.
+                      </p>
+                    </div>
+                  </div>
+                  
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-zinc-800/30 border border-slate-200/70 dark:border-zinc-700/60 shadow-2xs hover:border-blue-800/30 transition-all">
+                    <div className="p-2.5 rounded-xl bg-blue-800/10 text-blue-800 dark:text-blue-400 shrink-0 border border-blue-800/20">
+                      <Zap className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">Instant 10-Second Setup</h4>
+                      <p className="text-[11px] text-muted-foreground mt-0.5 leading-relaxed">
+                        Scan the QR code using WhatsApp &quot;Linked Devices&quot; for instant pairing without complex API tokens.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
               </div>
-              
-              <div className="flex items-center gap-2 text-xs text-muted-foreground bg-slate-50 dark:bg-zinc-950 px-4 py-2.5 rounded-xl border border-slate-200/80 dark:border-zinc-800">
-                <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-                <span>QR code refreshes automatically. Scan within 2 minutes.</span>
-              </div>
-              
-              <div className="flex gap-3 w-full max-w-sm">
-                <Button onClick={() => setQrCodeBase64(null)} variant="outline" className="flex-1 rounded-xl text-xs font-bold h-10 border-slate-200 dark:border-zinc-800">
-                  <ArrowLeft className="h-4 w-4 mr-1.5" />
-                  Back
-                </Button>
-                <Button onClick={handleCreateInstance} variant="outline" className="flex-1 rounded-xl text-xs font-bold border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10 h-10">
-                  <QrCode className="h-4 w-4 mr-1.5" />
-                  Refresh QR
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+            </Card>
+          </div>
         )}
 
         {/* ONLY RENDER INLINE GUIDE ON DISCONNECTED STATES */}
@@ -2190,7 +2334,7 @@ export default function CoexistenceSetupPage() {
                         <button
                           type="button"
                           onClick={() => setDispatchMode("numbers")}
-                          className={cn("px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2", dispatchMode === "numbers" ? "bg-emerald-600 text-white shadow-md" : "text-muted-foreground hover:text-foreground")}
+                          className={cn("px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2", dispatchMode === "numbers" ? "bg-blue-800 text-white shadow-md" : "text-muted-foreground hover:text-foreground")}
                         >
                           <span>📋 Paste Direct Numbers</span>
                           {detectedNumbersCount > 0 && (
@@ -2202,7 +2346,7 @@ export default function CoexistenceSetupPage() {
                         <button
                           type="button"
                           onClick={() => setDispatchMode("groups")}
-                          className={cn("px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2", dispatchMode === "groups" ? "bg-emerald-600 text-white shadow-md" : "text-muted-foreground hover:text-foreground")}
+                          className={cn("px-4 py-2 text-xs font-bold rounded-xl transition-all flex items-center gap-2", dispatchMode === "groups" ? "bg-blue-800 text-white shadow-md" : "text-muted-foreground hover:text-foreground")}
                         >
                           <span>👥 WhatsApp Groups</span>
                           {selectedGroups.length > 0 && (
@@ -2449,7 +2593,7 @@ export default function CoexistenceSetupPage() {
                     <Button 
                       onClick={handleSendBulk} 
                       disabled={sendingBulk || !bulkMessage.trim() || (dispatchMode === "numbers" ? detectedNumbersCount === 0 : selectedGroups.length === 0)} 
-                      className="w-full h-14 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm rounded-xl shadow-lg shadow-emerald-600/25 gap-2 transition-all"
+                      className="w-full h-14 bg-blue-800 hover:bg-blue-900 active:bg-blue-950 text-white font-extrabold text-sm rounded-2xl shadow-xl shadow-blue-900/25 gap-2 transition-all cursor-pointer"
                     >
                       {sendingBulk ? (
                         <>
@@ -2497,7 +2641,7 @@ export default function CoexistenceSetupPage() {
                       <Button
                         size="sm"
                         onClick={handleOpenCreateTemplate}
-                        className="rounded-xl text-xs font-bold gap-1.5 h-9 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                        className="rounded-xl text-xs font-bold gap-1.5 h-9 bg-blue-800 hover:bg-blue-900 text-white shadow-xs"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Create Template
@@ -2535,7 +2679,7 @@ export default function CoexistenceSetupPage() {
                             className={cn(
                               "px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 border",
                               templateCategoryFilter === cat
-                                ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                                ? "bg-blue-800 text-white border-blue-800 shadow-xs"
                                 : "bg-card hover:bg-muted/60 text-muted-foreground border-border/80"
                             )}
                           >
@@ -2548,7 +2692,7 @@ export default function CoexistenceSetupPage() {
                     {/* Templates Grid */}
                     {filteredTemplatesList.length === 0 ? (
                       <div className="text-center py-16 border-2 border-dashed border-border/80 rounded-2xl p-8 space-y-3">
-                        <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mx-auto">
+                        <div className="h-12 w-12 rounded-2xl bg-blue-800/10 text-blue-800 flex items-center justify-center mx-auto">
                           <FileText className="h-6 w-6" />
                         </div>
                         <h4 className="font-bold text-sm text-foreground">No templates found</h4>
@@ -2560,7 +2704,7 @@ export default function CoexistenceSetupPage() {
                         <Button
                           size="sm"
                           onClick={handleOpenCreateTemplate}
-                          className="rounded-xl text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white mt-2"
+                          className="rounded-xl text-xs font-bold gap-1.5 bg-blue-800 hover:bg-blue-900 text-white mt-2"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           Create New Template
@@ -2646,7 +2790,7 @@ export default function CoexistenceSetupPage() {
                                 <Button
                                   size="sm"
                                   onClick={() => handleUseTemplateForBroadcast(tmpl)}
-                                  className="flex-1 h-8 rounded-xl text-xs font-bold gap-1 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                  className="flex-1 h-8 rounded-xl text-xs font-bold gap-1 bg-blue-800 hover:bg-blue-900 text-white shadow-xs"
                                 >
                                   <Zap className="h-3 w-3" />
                                   Broadcast
@@ -2853,7 +2997,7 @@ export default function CoexistenceSetupPage() {
                             onChange={(e) => setAutoReplyText(e.target.value)} 
                             className="text-xs rounded-xl bg-background border-border/80 min-h-24 p-3 leading-relaxed" 
                           />
-                          <Button onClick={handleSaveAutoReply} disabled={savingAutoReply} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl h-10 shadow-xs">
+                          <Button onClick={handleSaveAutoReply} disabled={savingAutoReply} className="w-full bg-blue-800 hover:bg-blue-900 text-white font-bold text-xs rounded-xl h-10 shadow-xs">
                             {savingAutoReply ? "Saving..." : "Save Auto-Reply Message"}
                           </Button>
                         </div>
@@ -2948,7 +3092,7 @@ export default function CoexistenceSetupPage() {
               <Button 
                 onClick={handleSendQuickMessage} 
                 disabled={sendingQuick || !quickMessageText.trim()}
-                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-6 py-2 shadow-sm gap-2"
+                className="rounded-xl bg-blue-800 hover:bg-blue-900 text-white font-bold text-xs px-6 py-2 shadow-sm gap-2"
               >
                 {sendingQuick ? (
                   <>
@@ -3038,7 +3182,7 @@ export default function CoexistenceSetupPage() {
                           <Button
                             size="sm"
                             onClick={() => handleSendTemplateDirectlyToLive(tmpl)}
-                            className="h-7 px-3 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-xs"
+                            className="h-7 px-3 text-xs font-bold rounded-lg bg-blue-800 hover:bg-blue-900 text-white gap-1 shadow-xs"
                           >
                             <Send className="h-3 w-3" />
                             Send Directly
@@ -3332,7 +3476,7 @@ export default function CoexistenceSetupPage() {
               <Button
                 onClick={handleSaveTemplate}
                 disabled={savingTemplate || !tmplFormName.trim() || !tmplFormBody.trim()}
-                className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-xs"
+                className="rounded-xl text-xs font-bold bg-blue-800 hover:bg-blue-900 text-white gap-2 shadow-xs"
               >
                 {savingTemplate ? (
                   <>

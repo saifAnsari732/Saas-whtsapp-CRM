@@ -3,6 +3,8 @@ import { getStatus } from "@/lib/whatsapp/baileys";
 import QRCode from "qrcode";
 import { getCoexistenceUser } from "@/lib/whatsapp/coexistence-auth";
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(request: Request) {
   return handleStatus(request);
 }

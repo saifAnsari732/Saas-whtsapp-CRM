@@ -768,6 +768,7 @@ export function getStatus(userId: string) {
   }
 
   const sock = global.waSockets?.[userId];
+  const currentStatus = global.waStatuses?.[userId] || 'disconnected';
   const authFolder = `baileys_auth_info_${userId}`;
   const backupFolder = `baileys_auth_info_backup_${userId}`;
 

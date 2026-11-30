@@ -3,6 +3,9 @@ import { connectToWhatsApp, getStatus, cleanUserSession } from "@/lib/whatsapp/b
 import QRCode from "qrcode";
 import { getCoexistenceUser } from "@/lib/whatsapp/coexistence-auth";
 
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const { userId } = await getCoexistenceUser(request);
