@@ -88,7 +88,8 @@ export async function POST(req: Request) {
             SAIF: { code: 'SAIF', discount_type: 'fixed', discount_value: 998, is_active: true },
             SPECIAL50: { code: 'SPECIAL50', discount_type: 'percentage', discount_value: 50, is_active: true },
             WELCOME10: { code: 'WELCOME10', discount_type: 'percentage', discount_value: 10, is_active: true },
-            Techmine CRM50: { code: 'Techmine CRM50', discount_type: 'percentage', discount_value: 50, is_active: true },
+            TECHMINE50: { code: 'TECHMINE50', discount_type: 'percentage', discount_value: 50, is_active: true },
+            'TECHMINE CRM50': { code: 'TECHMINE CRM50', discount_type: 'percentage', discount_value: 50, is_active: true },
             FLAT500: { code: 'FLAT500', discount_type: 'fixed', discount_value: 500, is_active: true },
           };
 

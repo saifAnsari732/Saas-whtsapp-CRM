@@ -221,7 +221,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (firebaseUser) {
         try {
           const freshToken = await firebaseUser.getIdToken();
-          document.cookie = `__session=${freshToken}; path=/; max-age=86400; SameSite=Lax`;
+          // Keep HttpOnly session cookie synced via background keep-alive
+          fetch('/api/auth/session', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ idToken: freshToken }),
+          }).catch(() => {});
         } catch (cookieErr) {
           console.warn("[AuthProvider] session cookie update warning:", cookieErr);
         }
@@ -267,6 +272,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const auth = getClientAuth();
       await firebaseSignOut(auth);
+      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
     } catch {}
     setUser(null);
     setProfile(null);
@@ -274,6 +280,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       try {
         document.cookie = "__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        document.cookie = "cf_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         localStorage.clear();
         sessionStorage.clear();
       } catch {}

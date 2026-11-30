@@ -100,6 +100,22 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Generate JWT access + refresh token pair for layered security
+    try {
+      const { createAuthTokens, setAuthTokenCookies } = await import('@/lib/auth/jwt');
+      const { accessToken, refreshToken } = await createAuthTokens({
+        userId: uid || 'authenticated',
+        email,
+        accountId: uid ? `acct-${uid}` : null,
+        planId: 'trial',
+        role: 'user',
+        accountRole: 'owner',
+      });
+      setAuthTokenCookies(response, accessToken, refreshToken);
+    } catch (jwtErr) {
+      console.warn('[Auth Session] JWT pair generation fallback:', jwtErr);
+    }
+
     return response;
   } catch (error: any) {
     console.error('[Auth Session] Error:', error);
@@ -111,5 +127,9 @@ export async function POST(req: NextRequest) {
 export async function DELETE() {
   const response = NextResponse.json({ success: true });
   response.cookies.set('__session', '', { maxAge: 0, path: '/' });
+  try {
+    const { clearAuthTokenCookies } = await import('@/lib/auth/jwt');
+    clearAuthTokenCookies(response);
+  } catch {}
   return response;
 }

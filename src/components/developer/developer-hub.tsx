@@ -530,27 +530,35 @@ echo $response;`;
 
   return (
     <div className="space-y-6 pb-12">
-      {/* Top Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/80 via-slate-900 to-slate-950 p-6 text-white shadow-lg">
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Enterprise External Integration Gateway • SHA-256 + HMAC Secured</span>
+      {/* Top Hero Banner — Modern Stripe / Supabase / GitHub Developer Dashboard Aesthetic */}
+      <div className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 sm:p-8 text-white shadow-2xl">
+        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="space-y-3 max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+              </span>
+              <span>Enterprise Integration Suite • REST API v1 & Webhooks</span>
             </div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
-              Developer API & External App Integration
+            
+            <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-white">
+              Developer Hub & REST API
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Send WhatsApp OTPs, order confirmations, invoices, and alerts directly from your own website, ERP, Shopify, or backend code using your approved Cloud API — 100% synced with your{' '}
-              <Link href="/inbox" className="underline font-semibold text-emerald-400 hover:text-emerald-300">
+            
+            <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
+              Seamlessly trigger WhatsApp OTPs, order notifications, AI flows, and billing alerts from your external applications. Every API message is 100% two-way synchronized with your{' '}
+              <Link href="/inbox" className="underline font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
                 Shared CRM Inbox
               </Link>
               .
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative z-10 flex flex-wrap items-center gap-3">
             {canEditSettings && (
               <Button
                 onClick={() => {
@@ -558,84 +566,87 @@ echo $response;`;
                   setKeyName('');
                   setCreateKeyOpen(true);
                 }}
-                className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold rounded-xl shadow-md"
+                className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-500/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
               >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Generate API Key
+                <Plus className="mr-2 h-4 w-4" />
+                Generate New Key
               </Button>
             )}
             <Button
               variant="outline"
               onClick={() => void loadAll()}
-              className="border-slate-700 bg-slate-800/70 text-slate-200 hover:bg-slate-700 rounded-xl"
+              className="border-slate-700 bg-slate-800/80 text-slate-200 hover:bg-slate-700 hover:text-white rounded-xl backdrop-blur-sm"
             >
-              <RefreshCw className={`mr-1.5 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
+              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Sync Data
             </Button>
           </div>
         </div>
 
-        {/* Security & Architecture Pills */}
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 pt-4 border-t border-white/10 text-xs">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-              <KeyRound className="h-4 w-4" />
+        {/* Live Metrics Quick Cards */}
+        <div className="relative z-10 mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 pt-6 border-t border-slate-800/80">
+          <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-800/40 border border-slate-800 backdrop-blur-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <KeyRound className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-slate-400">Active API Keys</p>
-              <p className="font-bold text-white">{activeKeysCount} Active</p>
+              <p className="text-xs font-medium text-slate-400">Active API Keys</p>
+              <p className="text-lg font-bold text-white tracking-tight">{activeKeysCount} Active</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-              <Lock className="h-4 w-4" />
+
+          <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-800/40 border border-slate-800 backdrop-blur-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+              <Lock className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-slate-400">Key Storage</p>
-              <p className="font-bold text-white">SHA-256 Zero-Plaintext</p>
+              <p className="text-xs font-medium text-slate-400">Key Encryption</p>
+              <p className="text-sm font-bold text-white">SHA-256 + HMAC</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-500/15 text-purple-400">
-              <Webhook className="h-4 w-4" />
+
+          <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-800/40 border border-slate-800 backdrop-blur-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+              <Webhook className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-slate-400">Event Webhooks</p>
-              <p className="font-bold text-white">{webhooks.length} Endpoints</p>
+              <p className="text-xs font-medium text-slate-400">Event Webhooks</p>
+              <p className="text-lg font-bold text-white tracking-tight">{webhooks.length} Live</p>
             </div>
           </div>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-              <Activity className="h-4 w-4" />
+
+          <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-slate-800/40 border border-slate-800 backdrop-blur-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+              <Activity className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-slate-400">Recent API Calls</p>
-              <p className="font-bold text-white">{logs.length} Logged</p>
+              <p className="text-xs font-medium text-slate-400">API Traffic</p>
+              <p className="text-lg font-bold text-white tracking-tight">{logs.length} Requests</p>
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Tabs */}
-      <Tabs defaultValue="quickstart" className="space-y-5">
-        <TabsList className="flex flex-wrap h-auto gap-1 bg-muted/60 p-1 rounded-xl">
-          <TabsTrigger value="quickstart" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+      <Tabs defaultValue="quickstart" className="space-y-6">
+        <TabsList className="flex flex-wrap h-auto gap-2 bg-slate-100 dark:bg-slate-900/80 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <TabsTrigger value="quickstart" className="rounded-xl gap-2 px-4 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-sm transition-all">
             <Terminal className="h-4 w-4" />
-            Live Playground & Code
+            Live Playground & Test
           </TabsTrigger>
-          <TabsTrigger value="keys" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+          <TabsTrigger value="keys" className="rounded-xl gap-2 px-4 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-sm transition-all">
             <KeyRound className="h-4 w-4" />
             API Keys ({keys.length})
           </TabsTrigger>
-          <TabsTrigger value="webhooks" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+          <TabsTrigger value="webhooks" className="rounded-xl gap-2 px-4 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-sm transition-all">
             <Webhook className="h-4 w-4" />
-            Outgoing Webhooks ({webhooks.length})
+            Webhooks ({webhooks.length})
           </TabsTrigger>
-          <TabsTrigger value="logs" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+          <TabsTrigger value="logs" className="rounded-xl gap-2 px-4 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-sm transition-all">
             <Activity className="h-4 w-4" />
             API Request Logs ({logs.length})
           </TabsTrigger>
-          <TabsTrigger value="reference" className="rounded-lg gap-1.5 text-xs sm:text-sm">
+          <TabsTrigger value="reference" className="rounded-xl gap-2 px-4 py-2 text-xs sm:text-sm font-semibold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 data-[state=active]:shadow-sm transition-all">
             <Code2 className="h-4 w-4" />
             Endpoints Reference
           </TabsTrigger>
@@ -645,14 +656,17 @@ echo $response;`;
         <TabsContent value="quickstart" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left: Interactive Builder */}
-            <Card className="lg:col-span-5 border-border shadow-xs">
+            <Card className="lg:col-span-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl shadow-slate-900/5 bg-white dark:bg-slate-900/90 overflow-hidden">
+              <div className="h-1.5 w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600" />
               <CardHeader className="pb-4">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <Sparkles className="h-4 w-4 text-emerald-500" />
+                <CardTitle className="flex items-center gap-2.5 text-base font-bold">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
                   Interactive API Request Builder
                 </CardTitle>
-                <CardDescription className="text-xs">
-                  Configure your payload below — code snippets update live & you can fire a real WhatsApp test message!
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                  Configure your request parameters below. Code snippets and live payloads update dynamically!
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -850,28 +864,31 @@ echo $response;`;
             </Card>
 
             {/* Right: Copy-Paste Code Snippets */}
-            <Card className="lg:col-span-7 border-border shadow-xs flex flex-col">
-              <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <Card className="lg:col-span-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-xl shadow-slate-900/5 bg-white dark:bg-slate-900/90 overflow-hidden flex flex-col">
+              <div className="h-1.5 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600" />
+              <CardHeader className="pb-3 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
                 <div>
-                  <CardTitle className="text-base flex items-center gap-2">
-                    <Code2 className="h-4 w-4 text-blue-500" />
-                    Ready-to-Paste External Project Code
+                  <CardTitle className="text-base font-bold flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                      <Code2 className="h-4 w-4" />
+                    </div>
+                    Production Ready Integration Code
                   </CardTitle>
-                  <CardDescription className="text-xs">
-                    Drop this snippet into your external app, website, CRM, or backend server.
+                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400">
+                    Instantly copy and paste into your backend server, e-commerce store, or custom scripts.
                   </CardDescription>
                 </div>
 
-                <div className="flex items-center gap-1 rounded-lg bg-muted p-1">
+                <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
                   {(['nodejs', 'curl', 'python', 'php'] as const).map((lang) => (
                     <button
                       key={lang}
                       type="button"
                       onClick={() => setCodeLang(lang)}
-                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all ${
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
                         codeLang === lang
-                          ? 'bg-background text-foreground shadow-2xs'
-                          : 'text-muted-foreground hover:text-foreground'
+                          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {lang === 'nodejs'
@@ -886,8 +903,8 @@ echo $response;`;
                 </div>
               </CardHeader>
 
-              <CardContent className="flex-1 flex flex-col gap-4">
-                <div className="relative flex-1 rounded-xl bg-slate-950 p-4 text-slate-100 border border-slate-800">
+              <CardContent className="flex-1 flex flex-col gap-4 p-5">
+                <div className="relative flex-1 rounded-2xl bg-slate-950 p-4 text-slate-100 border border-slate-800 shadow-inner">
                   <Button
                     size="sm"
                     variant="outline"
@@ -897,52 +914,52 @@ echo $response;`;
                       toast.success('Code copied to clipboard!');
                       setTimeout(() => setCopiedSnippet(false), 2000);
                     }}
-                    className="absolute right-3 top-3 h-7 border-slate-700 bg-slate-900 text-xs text-slate-200 hover:bg-slate-800"
+                    className="absolute right-3.5 top-3.5 h-8 border-slate-700 bg-slate-900/90 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg shadow-sm"
                   >
                     {copiedSnippet ? (
                       <>
-                        <Check className="mr-1 h-3.5 w-3.5 text-emerald-400" />
+                        <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
                         Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="mr-1 h-3.5 w-3.5" />
+                        <Copy className="mr-1.5 h-3.5 w-3.5" />
                         Copy Code
                       </>
                     )}
                   </Button>
-                  <pre className="overflow-x-auto pt-6 font-mono text-xs leading-relaxed text-emerald-300">
+                  <pre className="overflow-x-auto pt-7 font-mono text-xs leading-relaxed text-emerald-300 scrollbar-thin">
                     {codeSnippet}
                   </pre>
                 </div>
 
-                {/* How Dashboard Sync Works */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-border bg-muted/30 p-3.5 text-xs">
-                  <div className="space-y-1">
-                    <p className="font-bold text-foreground flex items-center gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                {/* Architecture Highlights */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/40 p-4 text-xs">
+                  <div className="space-y-1.5 p-1">
+                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
                       1. Auto CRM Sync
                     </p>
-                    <p className="text-muted-foreground">
-                      Every phone number messaged via API automatically creates a Contact & appears live in your Shared Inbox.
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Every phone number messaged automatically creates a Contact & appears in your Live Shared Inbox.
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-foreground flex items-center gap-1.5">
-                      <ShieldCheck className="h-3.5 w-3.5 text-blue-500" />
+                  <div className="space-y-1.5 p-1">
+                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-blue-500 shrink-0" />
                       2. Scoped & Isolated
                     </p>
-                    <p className="text-muted-foreground">
-                      Keys are bound strictly to your workspace & approved WABA credentials, with rate limiting & IP allowlists.
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Keys are bound to your workspace with SHA-256 hash storage, rate limits & IP allowlists.
                     </p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-foreground flex items-center gap-1.5">
-                      <Zap className="h-3.5 w-3.5 text-amber-500" />
-                      3. 2-Way Replies
+                  <div className="space-y-1.5 p-1">
+                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <Zap className="h-4 w-4 text-amber-500 shrink-0" />
+                      3. 2-Way Webhooks
                     </p>
-                    <p className="text-muted-foreground">
-                      Customer replies show up in your CRM Inbox AND forward to your external server via signed Webhooks.
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Customer replies and status ticks dispatch in real-time to your external server via HMAC signed webhooks.
                     </p>
                   </div>
                 </div>
