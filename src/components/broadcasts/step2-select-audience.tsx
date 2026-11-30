@@ -160,7 +160,10 @@ export function Step2SelectAudience({
           .eq('custom_field_id', fieldId);
         if (operator === 'is') q = q.eq('value', value);
         else if (operator === 'is_not') q = q.neq('value', value);
-        else q = q.ilike('value', `%${value}%`);
+        else {
+          const safePattern = String(value).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+          q = q.ilike('value', `%${safePattern}%`);
+        }
         const { data } = await q;
         baseIds = new Set((data ?? []).map((r: any) => r.contact_id));
       } else if (

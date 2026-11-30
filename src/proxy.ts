@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { detectAttackPayload } from '@/lib/security/sanitize';
 
 const PUBLIC_PATHS = [
   '/',
@@ -6,45 +7,62 @@ const PUBLIC_PATHS = [
   '/signup',
   '/forgot-password',
   '/reset-password',
+  '/contact',
+  '/join',
 ];
 
 const PUBLIC_API_PATHS = [
   '/api/whatsapp/webhook',
+  '/api/billing/razorpay/webhook',
   '/api/whatsapp/auth',
   '/api/auth/session',
   '/api/invitations',
-  '/api/whatsapp/baileys',
-  '/api/whatsapp/coexistence',
+  '/api/contact',
 ];
 
-export async function proxy(req: NextRequest) {
-  const { pathname } = req.nextUrl;
+const STATIC_EXT_RE = /\.(?:ico|png|jpg|jpeg|gif|svg|webp|woff2?|ttf|eot|css|js|map|txt|xml|json)$/i;
 
-  // Allow static files and Next.js internals
+export async function proxy(req: NextRequest) {
+  const { pathname, search } = req.nextUrl;
+
+  // 1. Edge WAF: Block SQL Injection, XSS, Path Traversal & Null-Byte attacks on ALL routes
+  const wafCheck = detectAttackPayload(`${pathname}${search}`);
+  if (wafCheck.blocked) {
+    console.warn('[Edge WAF] Blocked suspicious request', {
+      rule: wafCheck.rule,
+      pathname,
+    });
+    return NextResponse.json(
+      { error: 'Request blocked by security firewall.' },
+      { status: 400 }
+    );
+  }
+
+  // 2. Allow Next.js internals & static assets (NEVER bypass auth on /api/* via a dot in path!)
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
     pathname.startsWith('/techmine') ||
     pathname.startsWith('/icon') ||
-    pathname.includes('.')
+    (!pathname.startsWith('/api/') && STATIC_EXT_RE.test(pathname))
   ) {
     return NextResponse.next();
   }
 
-  // Allow public pages
-  if (PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(p + '?'))) {
+  // 3. Allow public pages
+  if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p + '?'))) {
     return NextResponse.next();
   }
 
-  // Allow public API paths
-  if (PUBLIC_API_PATHS.some(p => pathname.startsWith(p))) {
+  // 4. Allow strictly whitelisted public API paths (webhooks verify HMAC signatures internally)
+  if (PUBLIC_API_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'))) {
     return NextResponse.next();
   }
 
-  // Check session cookie, Authorization header, or X-API-Key header (for external /api/v1 callers)
+  // 5. Authenticate via session cookie, Authorization Bearer, or X-API-Key header
   const sessionCookie = req.cookies.get('__session')?.value;
   const authHeader = req.headers.get('authorization');
-  const hasBearer = authHeader && authHeader.trim().length > 0;
+  const hasBearer = Boolean(authHeader && authHeader.trim().length > 0);
   const hasApiKeyHeader = Boolean(req.headers.get('x-api-key')?.trim());
 
   if (!sessionCookie && !hasBearer && !hasApiKeyHeader) {
@@ -54,7 +72,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url));
   }
 
-  // Session authenticated — forward pathname to server components & APIs
+  // Forward pathname to server components & APIs
   const requestHeaders = new Headers(req.headers);
   requestHeaders.set('x-pathname', pathname);
   return NextResponse.next({
@@ -88,9 +106,15 @@ export const config = {
     '/api/billing/:path*',
     '/api/chatbot/:path*',
     '/api/contacts/:path*',
+    '/api/dashboard/:path*',
     '/api/flows/:path*',
+    '/api/inbox/:path*',
+    '/api/keyword-flows/:path*',
     '/api/quick-replies/:path*',
+    '/api/storage/:path*',
     '/api/v1/:path*',
+    '/api/whatsapp/baileys/:path*',
+    '/api/whatsapp/coexistence/:path*',
     '/api/whatsapp/config/:path*',
     '/api/whatsapp/send/:path*',
     '/api/whatsapp/templates/:path*',

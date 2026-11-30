@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { ArrowDownRight, ArrowUpRight, FileText, Printer, Calendar, ShieldCheck } from "lucide-react";
+import { escapeHtml } from "@/lib/security/sanitize";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -59,12 +60,20 @@ export function openPrintableInvoice(tx: Transaction) {
   const couponDiscount = tx.couponDiscountAmount ?? 0;
   const totalDiscount = tx.discountAmount ?? durationDiscount + couponDiscount;
   const gross = tx.grossAmount ?? subtotal + totalDiscount;
-  const invNo = tx.invoiceNumber || `INV-${tx.id.slice(0, 8).toUpperCase()}`;
-  const dateStr = formatDateSafe(tx.created_at, "dd MMM yyyy, hh:mm a");
+  const invNo = escapeHtml(tx.invoiceNumber || `INV-${tx.id.slice(0, 8).toUpperCase()}`);
+  const dateStr = escapeHtml(formatDateSafe(tx.created_at, "dd MMM yyyy, hh:mm a"));
   const periodStr =
     tx.periodStart && tx.periodEnd
-      ? `${formatDateSafe(tx.periodStart)} to ${formatDateSafe(tx.periodEnd)}`
+      ? escapeHtml(`${formatDateSafe(tx.periodStart)} to ${formatDateSafe(tx.periodEnd)}`)
       : null;
+  const safeStatus = escapeHtml(tx.status.toUpperCase());
+  const safeCustomerName = escapeHtml(tx.customerName || "Customer");
+  const safeCustomerEmail = tx.customerEmail ? escapeHtml(tx.customerEmail) : "";
+  const safeDurationLabel = tx.durationLabel ? escapeHtml(tx.durationLabel) : "";
+  const safeOrderId = tx.orderId ? escapeHtml(tx.orderId) : "";
+  const safePaymentId = tx.paymentId ? escapeHtml(tx.paymentId) : "";
+  const safeDescription = escapeHtml(tx.description);
+  const safeCouponCode = tx.couponCode ? escapeHtml(tx.couponCode) : "";
 
   const win = window.open("", "_blank", "width=820,height=920");
   if (!win) return;
@@ -102,22 +111,22 @@ export function openPrintableInvoice(tx: Transaction) {
     <div style="text-align:right;">
       <div style="font-size:20px;font-weight:800;">TAX INVOICE</div>
       <div style="font-size:13px;color:#334155;font-family:monospace;margin-top:4px;">${invNo}</div>
-      <div style="margin-top:6px;"><span class="badge">${tx.status.toUpperCase()}</span></div>
+      <div style="margin-top:6px;"><span class="badge">${safeStatus}</span></div>
     </div>
   </div>
 
   <div class="meta">
     <div>
       <div class="label">Billed To</div>
-      <div style="font-weight:700;font-size:14px;">${tx.customerName || "Customer"}</div>
-      ${tx.customerEmail ? `<div style="color:#475569;margin-top:2px;">${tx.customerEmail}</div>` : ""}
+      <div style="font-weight:700;font-size:14px;">${safeCustomerName}</div>
+      ${safeCustomerEmail ? `<div style="color:#475569;margin-top:2px;">${safeCustomerEmail}</div>` : ""}
     </div>
     <div style="text-align:right;">
       <div class="label">Payment &amp; Billing Reference</div>
       <div>Invoice Date: <strong>${dateStr}</strong></div>
-      ${tx.durationLabel ? `<div>Duration: <strong>${tx.durationLabel}</strong></div>` : ""}
-      ${tx.orderId ? `<div>Order ID: <code>${tx.orderId}</code></div>` : ""}
-      ${tx.paymentId ? `<div>Payment ID: <code>${tx.paymentId}</code></div>` : ""}
+      ${safeDurationLabel ? `<div>Duration: <strong>${safeDurationLabel}</strong></div>` : ""}
+      ${safeOrderId ? `<div>Order ID: <code>${safeOrderId}</code></div>` : ""}
+      ${safePaymentId ? `<div>Payment ID: <code>${safePaymentId}</code></div>` : ""}
     </div>
   </div>
 
@@ -125,7 +134,7 @@ export function openPrintableInvoice(tx: Transaction) {
     periodStr
       ? `<div class="period-banner">
           <span><strong>Subscription Active Period:</strong> ${periodStr}</span>
-          ${tx.durationLabel ? `<span><strong>Term:</strong> ${tx.durationLabel}</span>` : ""}
+          ${safeDurationLabel ? `<span><strong>Term:</strong> ${safeDurationLabel}</span>` : ""}
         </div>`
       : ""
   }
@@ -141,10 +150,10 @@ export function openPrintableInvoice(tx: Transaction) {
     <tbody>
       <tr>
         <td>
-          <strong>${tx.description}</strong>
-          ${tx.couponCode ? `<div style="font-size:11px;color:#15803d;margin-top:2px;">Promo Coupon Applied: ${tx.couponCode}</div>` : ""}
+          <strong>${safeDescription}</strong>
+          ${safeCouponCode ? `<div style="font-size:11px;color:#15803d;margin-top:2px;">Promo Coupon Applied: ${safeCouponCode}</div>` : ""}
         </td>
-        <td>${tx.durationLabel || "One-time"}</td>
+        <td>${safeDurationLabel || "One-time"}</td>
         <td class="right">₹${gross.toFixed(2)}</td>
       </tr>
     </tbody>
@@ -154,14 +163,14 @@ export function openPrintableInvoice(tx: Transaction) {
     <div class="totals-row"><span>Gross Plan Total</span><span>₹${gross.toFixed(2)}</span></div>
     ${
       durationDiscount > 0
-        ? `<div class="totals-row discount"><span>Duration Discount (${tx.durationDiscountPercent || 0}%)</span><span>-₹${durationDiscount.toFixed(2)}</span></div>`
+        ? `<div class="totals-row discount"><span>Duration Discount (${Number(tx.durationDiscountPercent || 0)}%)</span><span>-₹${durationDiscount.toFixed(2)}</span></div>`
         : ""
     }
     ${
       couponDiscount > 0
-        ? `<div class="totals-row discount"><span>Coupon Discount ${tx.couponCode ? `(${tx.couponCode})` : ""}</span><span>-₹${couponDiscount.toFixed(2)}</span></div>`
+        ? `<div class="totals-row discount"><span>Coupon Discount ${safeCouponCode ? `(${safeCouponCode})` : ""}</span><span>-₹${couponDiscount.toFixed(2)}</span></div>`
         : totalDiscount > 0 && durationDiscount === 0
-          ? `<div class="totals-row discount"><span>Discount ${tx.couponCode ? `(${tx.couponCode})` : ""}</span><span>-₹${totalDiscount.toFixed(2)}</span></div>`
+          ? `<div class="totals-row discount"><span>Discount ${safeCouponCode ? `(${safeCouponCode})` : ""}</span><span>-₹${totalDiscount.toFixed(2)}</span></div>`
           : ""
     }
     <div class="totals-row"><span>Taxable Subtotal</span><span>₹${subtotal.toFixed(2)}</span></div>

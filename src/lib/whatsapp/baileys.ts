@@ -5,6 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { emitCoexistenceMessage } from './coexistence-bus';
+import { sanitizePathSegment } from '@/lib/security/sanitize';
 
 export function extractCleanMessageText(msg: any): string {
   if (!msg?.message) return '';
@@ -61,11 +62,19 @@ const isValidCreds = (c: any) => !!(c?.me?.id || (c?.registered && c?.me));
  * operations succeed in all environments without EROFS read-only filesystem errors.
  */
 export function getSessionPaths(userId: string) {
-  const baseDir = process.env.TMPDIR || os.tmpdir();
-  const authFolder = path.join(baseDir, `baileys_auth_info_${userId}`);
-  const backupFolder = path.join(baseDir, `baileys_auth_info_backup_${userId}`);
-  const storeFile = path.join(baseDir, `baileys_store_${userId}.json`);
-  const qrFile = path.join(baseDir, `baileys_qr_${userId}.txt`);
+  const safeId = sanitizePathSegment(userId, 'default');
+  const baseDir = path.resolve(process.env.TMPDIR || os.tmpdir());
+  const authFolder = path.resolve(baseDir, `baileys_auth_info_${safeId}`);
+  const backupFolder = path.resolve(baseDir, `baileys_auth_info_backup_${safeId}`);
+  const storeFile = path.resolve(baseDir, `baileys_store_${safeId}.json`);
+  const qrFile = path.resolve(baseDir, `baileys_qr_${safeId}.txt`);
+
+  // Defense-in-depth: guarantee resolved paths remain strictly inside baseDir
+  for (const p of [authFolder, backupFolder, storeFile, qrFile]) {
+    if (!p.startsWith(baseDir + path.sep)) {
+      throw new Error('Invalid session path detected');
+    }
+  }
   return { authFolder, backupFolder, storeFile, qrFile };
 }
 

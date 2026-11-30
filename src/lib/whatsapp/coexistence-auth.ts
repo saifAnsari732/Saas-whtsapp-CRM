@@ -21,14 +21,16 @@ export async function getCoexistenceUser(req: Request): Promise<CoexistenceAuthU
     }
   } catch {}
 
-  // 2. Check query parameter as explicit client hint
+  // 2. Check query parameter as explicit client hint (strict allowlist against path traversal / injection)
   try {
     const url = new URL(req.url);
     const qUserId = url.searchParams.get('userId');
-    if (qUserId && qUserId !== 'undefined' && qUserId !== 'null') {
+    const SAFE_ID_RE = /^[a-zA-Z0-9_-]{4,64}$/;
+    if (qUserId && SAFE_ID_RE.test(qUserId)) {
+      const qAccountId = url.searchParams.get('accountId');
       return {
         userId: qUserId,
-        accountId: url.searchParams.get('accountId') || `acct-${qUserId}`,
+        accountId: qAccountId && SAFE_ID_RE.test(qAccountId) ? qAccountId : `acct-${qUserId}`,
       };
     }
   } catch {}

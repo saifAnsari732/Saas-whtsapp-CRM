@@ -158,16 +158,22 @@ async function resolveExistingTemplate(
     }
   }
 
-  // 7. Supabase fallback
+  // 7. Supabase fallback (strictly tenant-scoped & PostgREST-sanitized)
   try {
+    const { sanitizePostgrestValue } = await import('@/lib/security/sanitize')
     const supabase = await createClient()
     const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
     for (const term of searchTerms) {
-      let query = supabase.from('message_templates').select('*')
+      let query = supabase
+        .from('message_templates')
+        .select('*')
+        .eq('account_id', accountId)
       if (UUID_RE.test(term)) {
         query = query.eq('id', term)
       } else {
-        query = query.or(`meta_template_id.eq.${term},name.eq.${term}`)
+        const safeTerm = sanitizePostgrestValue(term)
+        if (!safeTerm) continue
+        query = query.or(`meta_template_id.eq.${safeTerm},name.eq.${safeTerm}`)
       }
       const { data } = await query.maybeSingle()
       if (data) {
