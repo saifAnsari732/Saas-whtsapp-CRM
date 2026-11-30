@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Search, Filter, MessageSquare, Users, History, AlertCircle, Send, Smartphone, RefreshCw } from "lucide-react";
+import { Loader2, Search, Filter, MessageSquare, Users, History as HistoryIcon, AlertCircle, Send, Smartphone, RefreshCw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -142,7 +142,7 @@ export default function WhatsAppChatsPage() {
           <div className="p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border/80 bg-muted/30">
             <div className="flex items-center gap-3">
               <div className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 p-2.5 rounded-2xl border border-emerald-500/20">
-                <History className="h-5 w-5" />
+                <HistoryIcon className="h-5 w-5" />
               </div>
               <div>
                 <h1 className="text-xl font-extrabold text-foreground flex items-center gap-2">
