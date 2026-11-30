@@ -2,7 +2,7 @@ import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendTextMessage, sendTemplateMessage } from "@/lib/whatsapp/meta-api";
-import { connectToWhatsApp } from "@/lib/whatsapp/baileys";
+import { connectToWhatsApp, getSessionPaths } from "@/lib/whatsapp/baileys";
 import fs from "fs";
 
 export async function POST(request: Request) {
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
 
       // Persist to disk so restarts preserve conversation history
       try {
-        const storeFile = `baileys_store_${user.id}.json`;
+        const { storeFile } = getSessionPaths(user.id);
         if (global.waStores[user.id]) {
           fs.writeFileSync(storeFile, JSON.stringify(global.waStores[user.id]));
         }

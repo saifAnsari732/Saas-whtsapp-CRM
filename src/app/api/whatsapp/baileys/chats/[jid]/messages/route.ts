@@ -1,7 +1,10 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
 import { NextResponse } from 'next/server';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
+import { getSessionPaths } from '@/lib/whatsapp/baileys';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,12 +74,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ jid: str
 
     // 2. Check disk file stores across all possible session keys
     const candidateFiles = [
+      getSessionPaths(user.id).storeFile,
       `baileys_store_${user.id}.json`,
       `baileys_store_833e936e-29ff-4fb3-82e0-1c35cb6216f6.json`,
       `baileys_store_${effectiveAccountId}.json`,
       'baileys_store_61740bf8-b21e-42dd-9ab3-9118bca90bc6.json',
     ];
     try {
+      const baseDir = process.env.TMPDIR || os.tmpdir();
+      if (fs.existsSync(baseDir)) {
+        const tmpFiles = fs.readdirSync(baseDir).filter(f => f.startsWith('baileys_store_') && f.endsWith('.json')).map(f => path.join(baseDir, f));
+        candidateFiles.push(...tmpFiles);
+      }
       const files = fs.readdirSync(process.cwd()).filter(f => f.startsWith('baileys_store_') && f.endsWith('.json'));
       candidateFiles.push(...files);
     } catch {}

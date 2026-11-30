@@ -58,6 +58,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { getClientAuth } from "@/lib/firebase/client";
 import { ChatbotStudio } from "@/components/chatbot/chatbot-studio";
 import { CoexistenceGuide } from "@/components/dashboard/coexistence-guide";
 
@@ -347,6 +348,18 @@ export default function CoexistenceSetupPage() {
     }).sort((a, b) => (b.conversationTimestamp || 0) - (a.conversationTimestamp || 0));
   }, [chats, chatFilter, searchChat]);
 
+  const getAuthHeaders = useCallback(async () => {
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    try {
+      const auth = getClientAuth();
+      const token = await auth.currentUser?.getIdToken();
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+    } catch {}
+    return headers;
+  }, []);
+
   // Persistent Connection Verification: Once connected, NEVER accidentally drop or wipe session
   useEffect(() => {
     if (!user?.id) return;
@@ -357,7 +370,11 @@ export default function CoexistenceSetupPage() {
 
     const verifyStatusOnce = async () => {
       try {
-        const res = await fetch("/api/whatsapp/coexistence/status", { method: "POST" });
+        const headers = await getAuthHeaders();
+        const res = await fetch(`/api/whatsapp/coexistence/status?userId=${encodeURIComponent(currentUserId)}`, {
+          method: "POST",
+          headers,
+        });
         if (!res.ok || !isMounted) return;
 
         const data = await res.json();
@@ -904,7 +921,12 @@ export default function CoexistenceSetupPage() {
     let active = true;
     const interval = setInterval(async () => {
       try {
-        const res = await fetch("/api/whatsapp/coexistence/status", { method: "POST" });
+        const headers = await getAuthHeaders();
+        const userIdParam = user?.id ? `?userId=${encodeURIComponent(user.id)}` : '';
+        const res = await fetch(`/api/whatsapp/coexistence/status${userIdParam}`, {
+          method: "POST",
+          headers,
+        });
         if (!res.ok || !active) return;
         const data = await res.json();
         const currentStatus = data.state || data.status;
@@ -931,12 +953,17 @@ export default function CoexistenceSetupPage() {
       active = false;
       clearInterval(interval);
     };
-  }, [qrCodeBase64, isConnected, user?.id]);
+  }, [qrCodeBase64, isConnected, user?.id, getAuthHeaders]);
 
   const handleCreateInstance = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/whatsapp/coexistence/create-instance", { method: "POST" });
+      const headers = await getAuthHeaders();
+      const userIdParam = user?.id ? `?userId=${encodeURIComponent(user.id)}` : '';
+      const res = await fetch(`/api/whatsapp/coexistence/create-instance${userIdParam}`, {
+        method: "POST",
+        headers,
+      });
       if (!res.ok) {
         const error = await res.json().catch(() => ({}));
         throw new Error(error.error || `API error: ${res.status}`);
@@ -953,11 +980,14 @@ export default function CoexistenceSetupPage() {
         if (data.user) setConnectedUser(data.user);
         toast.success("WhatsApp is already connected!");
       } else {
-        // Fallback polling loop (up to 15 seconds) in case WhatsApp noise handshake is finishing
+        // Fallback polling loop (up to 12 seconds with fast 1.5s intervals)
         let foundQr = null;
-        for (let i = 0; i < 6; i++) {
-          await new Promise((r) => setTimeout(r, 2000));
-          const checkRes = await fetch("/api/whatsapp/coexistence/status", { method: "POST" });
+        for (let i = 0; i < 8; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const checkRes = await fetch(`/api/whatsapp/coexistence/status${userIdParam}`, {
+            method: "POST",
+            headers,
+          });
           if (checkRes.ok) {
             const checkData = await checkRes.json();
             const polledQr = checkData.data?.qrcode?.base64 || checkData.qr;
@@ -989,7 +1019,12 @@ export default function CoexistenceSetupPage() {
   const handleDisconnect = async () => {
     if (!confirm("Are you sure you want to disconnect Coexistence?")) return;
     try {
-      const res = await fetch("/api/whatsapp/coexistence/disconnect", { method: "POST" });
+      const headers = await getAuthHeaders();
+      const userIdParam = user?.id ? `?userId=${encodeURIComponent(user.id)}` : '';
+      const res = await fetch(`/api/whatsapp/coexistence/disconnect${userIdParam}`, { 
+        method: "POST",
+        headers,
+      });
       const data = await res.json();
       if (data.success) {
         setStatus("disconnected");

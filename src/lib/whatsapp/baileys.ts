@@ -2,6 +2,8 @@ import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers, jidNor
 import { Boom } from '@hapi/boom';
 import pino from 'pino';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { emitCoexistenceMessage } from './coexistence-bus';
 
 export function extractCleanMessageText(msg: any): string {
@@ -54,11 +56,25 @@ const logger = pino({ level: 'silent' });
 const isValidCreds = (c: any) => !!(c?.me?.id || (c?.registered && c?.me));
 
 /**
+ * Centrally resolve all filesystem paths for Baileys auth and session store.
+ * Uses os.tmpdir() (e.g. /tmp on Linux/Vercel or %TEMP% on Windows) so file system
+ * operations succeed in all environments without EROFS read-only filesystem errors.
+ */
+export function getSessionPaths(userId: string) {
+  const baseDir = process.env.TMPDIR || os.tmpdir();
+  const authFolder = path.join(baseDir, `baileys_auth_info_${userId}`);
+  const backupFolder = path.join(baseDir, `baileys_auth_info_backup_${userId}`);
+  const storeFile = path.join(baseDir, `baileys_store_${userId}.json`);
+  const qrFile = path.join(baseDir, `baileys_qr_${userId}.txt`);
+  return { authFolder, backupFolder, storeFile, qrFile };
+}
+
+/**
  * Backup auth credentials to a persistent secondary backup folder
  */
 function backupSessionFolder(authFolder: string, backupFolder: string) {
   try {
-    const credsFile = `${authFolder}/creds.json`;
+    const credsFile = path.join(authFolder, 'creds.json');
     if (fs.existsSync(credsFile)) {
       const creds = JSON.parse(fs.readFileSync(credsFile, 'utf-8'));
       if (isValidCreds(creds)) {
@@ -77,7 +93,7 @@ function backupSessionFolder(authFolder: string, backupFolder: string) {
  * Restore credentials from backup or existing registered folders if primary is missing
  */
 function restoreSessionIfAvailable(authFolder: string, backupFolder: string) {
-  const primaryCreds = `${authFolder}/creds.json`;
+  const primaryCreds = path.join(authFolder, 'creds.json');
   if (fs.existsSync(primaryCreds)) {
     try {
       const c = JSON.parse(fs.readFileSync(primaryCreds, 'utf-8'));
@@ -86,12 +102,15 @@ function restoreSessionIfAvailable(authFolder: string, backupFolder: string) {
   }
 
   // Check backup folder for this specific user
-  const backupCreds = `${backupFolder}/creds.json`;
+  const backupCreds = path.join(backupFolder, 'creds.json');
   if (fs.existsSync(backupCreds)) {
     try {
       const c = JSON.parse(fs.readFileSync(backupCreds, 'utf-8'));
       if (isValidCreds(c)) {
         console.log(`Restoring WhatsApp credentials from backup folder ${backupFolder} to ${authFolder}...`);
+        if (!fs.existsSync(authFolder)) {
+          fs.mkdirSync(authFolder, { recursive: true });
+        }
         fs.cpSync(backupFolder, authFolder, { recursive: true });
         return true;
       }
@@ -107,13 +126,18 @@ function restoreSessionIfAvailable(authFolder: string, backupFolder: string) {
 export function cleanUserSession(userId: string) {
   if (!userId) return;
 
-  const authFolder = `baileys_auth_info_${userId}`;
-  const backupFolder = `baileys_auth_info_backup_${userId}`;
-  const storeFile = `baileys_store_${userId}.json`;
+  const { authFolder, backupFolder, storeFile, qrFile } = getSessionPaths(userId);
 
   if (global.waSockets?.[userId]) {
     try {
-      global.waSockets[userId]?.end?.();
+      const oldSock = global.waSockets[userId];
+      delete global.waSockets[userId];
+      try {
+        oldSock.ev?.removeAllListeners?.('connection.update');
+        oldSock.ev?.removeAllListeners?.('creds.update');
+        oldSock.ev?.removeAllListeners?.('messages.upsert');
+      } catch {}
+      oldSock?.end?.(new Error('Session reset requested'));
     } catch (e) {}
     delete global.waSockets[userId];
   }
@@ -130,22 +154,28 @@ export function cleanUserSession(userId: string) {
     global.waReconnectCounters[userId] = 0;
   }
 
-  try {
-    if (fs.existsSync(authFolder)) {
-      fs.rmSync(authFolder, { recursive: true, force: true });
-    }
-    if (fs.existsSync(backupFolder)) {
-      fs.rmSync(backupFolder, { recursive: true, force: true });
-    }
-    if (fs.existsSync(storeFile)) {
-      fs.rmSync(storeFile, { force: true });
-    }
-    console.log(`[Baileys] Successfully cleaned up session files for user ${userId}`);
-  } catch (err) {
-    console.error(`[Baileys] Error cleaning session files for user ${userId}:`, err);
-  }
-}
+  // Purge auth, backup, store and QR files in both tmpdir and legacy cwd
+  const legacyAuth = `baileys_auth_info_${userId}`;
+  const legacyBackup = `baileys_auth_info_backup_${userId}`;
+  const legacyStore = `baileys_store_${userId}.json`;
+  const legacyQr = `baileys_qr_${userId}.txt`;
 
+  for (const f of [authFolder, backupFolder, legacyAuth, legacyBackup]) {
+    try {
+      if (fs.existsSync(f)) {
+        fs.rmSync(f, { recursive: true, force: true });
+      }
+    } catch {}
+  }
+  for (const f of [storeFile, qrFile, legacyStore, legacyQr]) {
+    try {
+      if (fs.existsSync(f)) {
+        fs.rmSync(f, { force: true });
+      }
+    } catch {}
+  }
+  console.log(`[Baileys] Successfully cleaned up session files for user ${userId}`);
+}
 
 export async function connectToWhatsApp(userId: string) {
   if (!userId) return;
@@ -163,9 +193,15 @@ export async function connectToWhatsApp(userId: string) {
   }
   global.waConnectionLocks[userId] = true;
 
-  const authFolder = `baileys_auth_info_${userId}`;
-  const backupFolder = `baileys_auth_info_backup_${userId}`;
-  const storeFile = `baileys_store_${userId}.json`;
+  // Failsafe: auto-release connection lock after 10s if socket neither errors nor connects
+  const lockTimer = setTimeout(() => {
+    if (global.waConnectionLocks?.[userId]) {
+      console.warn(`[Baileys] Auto-releasing stuck connection lock for user ${userId}`);
+      global.waConnectionLocks[userId] = false;
+    }
+  }, 10000);
+
+  const { authFolder, backupFolder, storeFile, qrFile } = getSessionPaths(userId);
 
   try {
     // Restore session if available
@@ -189,15 +225,19 @@ export async function connectToWhatsApp(userId: string) {
       global.waStores[userId] = { chats: {}, messages: {} };
     }
 
-    // Load store from disk
-    if (fs.existsSync(storeFile)) {
-      try {
-        const diskData = JSON.parse(fs.readFileSync(storeFile, 'utf-8'));
-        if (diskData?.chats) {
-          global.waStores[userId].chats = { ...global.waStores[userId].chats, ...diskData.chats };
+    // Load store from disk (check tmpdir then cwd fallback)
+    const storeCandidates = [storeFile, `baileys_store_${userId}.json`];
+    for (const sPath of storeCandidates) {
+      if (fs.existsSync(sPath)) {
+        try {
+          const diskData = JSON.parse(fs.readFileSync(sPath, 'utf-8'));
+          if (diskData?.chats) {
+            global.waStores[userId].chats = { ...global.waStores[userId].chats, ...diskData.chats };
+          }
+          break;
+        } catch (e) {
+          console.error("Failed to read store file", e);
         }
-      } catch (e) {
-        console.error("Failed to read store file", e);
       }
     }
 
@@ -217,10 +257,10 @@ export async function connectToWhatsApp(userId: string) {
       auth: state,
       printQRInTerminal: false,
       logger,
-      browser: ['Techmine CRM', 'Chrome', '124.0.0.0'],
+      browser: Browsers.windows('Chrome'),
       syncFullHistory: false,
-      connectTimeoutMs: 90000,
-      defaultQueryTimeoutMs: 90000,
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 60000,
       keepAliveIntervalMs: 25000,
       retryRequestDelayMs: 2000,
       generateHighQualityLinkPreview: true,
@@ -457,7 +497,6 @@ export async function connectToWhatsApp(userId: string) {
 
           // Debounced disk flush
           try {
-            const storeFile = `baileys_store_${userId}.json`;
             fs.writeFileSync(storeFile, JSON.stringify(global.waStores[userId]));
           } catch {}
 
@@ -624,16 +663,26 @@ export async function connectToWhatsApp(userId: string) {
     });
 
     sock.ev.on('connection.update', (update) => {
+      // Discard events from stale/replaced sockets
+      if (global.waSockets[userId] !== sock) return;
+
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
+        clearTimeout(lockTimer);
         console.log(`New QR code received for user ${userId}`);
         global.waQrs[userId] = qr;
         global.waStatuses[userId] = 'waiting_scan';
         global.waConnectionLocks[userId] = false;
+
+        // Persist QR to disk cache so concurrent routes or serverless instances read it immediately
+        try {
+          fs.writeFileSync(qrFile, qr, 'utf-8');
+        } catch {}
       }
 
       if (connection === 'close') {
+        clearTimeout(lockTimer);
         clearInterval(storeInterval);
         global.waConnectionLocks[userId] = false;
 
@@ -682,11 +731,16 @@ export async function connectToWhatsApp(userId: string) {
         }, delay);
 
       } else if (connection === 'open') {
+        clearTimeout(lockTimer);
         console.log(`WhatsApp Coexistence connected successfully for user ${userId}!`);
         global.waStatuses[userId] = 'connected';
         global.waQrs[userId] = null;
         global.waConnectionLocks[userId] = false;
         global.waReconnectCounters[userId] = 0;
+
+        try {
+          if (fs.existsSync(qrFile)) fs.rmSync(qrFile, { force: true });
+        } catch {}
 
         // Create fresh backup of confirmed active session
         backupSessionFolder(authFolder, backupFolder);
@@ -769,12 +823,23 @@ export function getStatus(userId: string) {
 
   const sock = global.waSockets?.[userId];
   const currentStatus = global.waStatuses?.[userId] || 'disconnected';
-  const authFolder = `baileys_auth_info_${userId}`;
-  const backupFolder = `baileys_auth_info_backup_${userId}`;
+  const { authFolder, backupFolder, qrFile } = getSessionPaths(userId);
+
+  // Fallback: If QR in memory is null, check disk cache
+  if (!global.waQrs?.[userId]) {
+    try {
+      if (fs.existsSync(qrFile)) {
+        const stats = fs.statSync(qrFile);
+        if (Date.now() - stats.mtimeMs < 90_000) {
+          global.waQrs[userId] = fs.readFileSync(qrFile, 'utf-8').trim();
+        }
+      }
+    } catch {}
+  }
 
   const readCredsUser = () => {
-    for (const folder of [authFolder, backupFolder]) {
-      const p = `${folder}/creds.json`;
+    for (const folder of [authFolder, backupFolder, `baileys_auth_info_${userId}`, `baileys_auth_info_backup_${userId}`]) {
+      const p = path.join(folder, 'creds.json');
       if (fs.existsSync(p)) {
         try {
           const c = JSON.parse(fs.readFileSync(p, 'utf-8'));

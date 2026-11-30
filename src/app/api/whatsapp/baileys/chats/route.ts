@@ -1,7 +1,7 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { connectToWhatsApp } from "@/lib/whatsapp/baileys";
+import { connectToWhatsApp, getSessionPaths } from "@/lib/whatsapp/baileys";
 import fs from "fs";
 
 export const dynamic = 'force-dynamic';
@@ -70,9 +70,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const authFolder = `baileys_auth_info_${user.id}`;
-    const backupFolder = `baileys_auth_info_backup_${user.id}`;
-    const hasCreds = fs.existsSync(`${authFolder}/creds.json`) || fs.existsSync(`${backupFolder}/creds.json`);
+    const { authFolder, backupFolder, storeFile: sessionStoreFile } = getSessionPaths(user.id);
+    const hasCreds = fs.existsSync(`${authFolder}/creds.json`) || fs.existsSync(`${backupFolder}/creds.json`) || fs.existsSync(`baileys_auth_info_${user.id}/creds.json`);
     let userSocket = global.waSockets?.[user.id];
 
     // Auto-connect if credentials exist on disk but socket is not active yet
@@ -122,12 +121,17 @@ export async function GET(request: Request) {
 
       // Check disk store file if memory store has no chats yet
       if (Object.keys(rawStoreChats).length === 0) {
-        const storeFile = `baileys_store_${user.id}.json`;
-        if (fs.existsSync(storeFile)) {
-          try {
-            const diskData = JSON.parse(fs.readFileSync(storeFile, "utf-8"));
-            if (diskData?.chats) rawStoreChats = diskData.chats;
-          } catch {}
+        const storeCandidates = [sessionStoreFile, `baileys_store_${user.id}.json`];
+        for (const sPath of storeCandidates) {
+          if (fs.existsSync(sPath)) {
+            try {
+              const diskData = JSON.parse(fs.readFileSync(sPath, "utf-8"));
+              if (diskData?.chats) {
+                rawStoreChats = diskData.chats;
+                break;
+              }
+            } catch {}
+          }
         }
       }
 

@@ -30,11 +30,11 @@ export async function POST(request: Request) {
     // Start fresh Baileys connection
     await connectToWhatsApp(userId);
 
-    // Wait for QR code to generate (up to 15 seconds) to prevent returning null too early
+    // Wait for QR code to generate (up to 8 seconds, polling rapidly every 250ms)
     let currentStatus = getStatus(userId);
     let attempts = 0;
-    while (!currentStatus.qr && currentStatus.status !== 'connected' && attempts < 30) {
-      await new Promise(resolve => setTimeout(resolve, 500));
+    while (!currentStatus.qr && currentStatus.status !== 'connected' && attempts < 32) {
+      await new Promise(resolve => setTimeout(resolve, 250));
       currentStatus = getStatus(userId);
       attempts++;
     }

@@ -25,6 +25,7 @@ import { ReplyQuote } from "./reply-quote";
 import { MessageReactions } from "./message-reactions";
 import { InteractivePreview } from "@/components/interactive/interactive-preview";
 import { useTranslations } from "next-intl";
+import { getClientAuth } from "@/lib/firebase/client";
 
 interface MessageBubbleProps {
   message: Message;
@@ -72,7 +73,14 @@ function MediaImage({ url, alt }: { url: string; alt: string }) {
     // Proxy URLs need auth fetch to create blob URL
     if (url.startsWith("/api/whatsapp/media/")) {
       try {
-        const res = await fetch(url);
+        const headers: Record<string, string> = {};
+        try {
+          const auth = getClientAuth();
+          const token = await auth.currentUser?.getIdToken();
+          if (token) headers["Authorization"] = `Bearer ${token}`;
+        } catch {}
+
+        const res = await fetch(url, { headers });
         if (!res.ok) throw new Error("Failed to load media");
         const blob = await res.blob();
         const blobUrl = URL.createObjectURL(blob);
