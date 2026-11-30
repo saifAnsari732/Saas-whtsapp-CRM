@@ -413,14 +413,34 @@ export async function sendTemplateMessage(
     if (components.length > 0) {
       templatePayload.components = components
     }
-  } else if (params && params.length > 0) {
-    // Legacy body-only path — no template row available.
-    templatePayload.components = [
-      {
+  } else {
+    // Fallback when no template row is cached locally
+    const components: any[] = []
+    if (messageParams?.headerMediaUrl) {
+      components.push({
+        type: 'header',
+        parameters: [
+          {
+            type: 'image',
+            image: { link: messageParams.headerMediaUrl },
+          },
+        ],
+      })
+    }
+    const isHello = templateName?.toLowerCase() === 'hello_world'
+    const effectiveBody = !isHello ? (messageParams?.body ?? params) : []
+    if (effectiveBody && effectiveBody.length > 0) {
+      components.push({
         type: 'body',
-        parameters: params.map((p) => ({ type: 'text', text: String(p) })),
-      },
-    ]
+        parameters: effectiveBody.map((p: any) => ({
+          type: 'text',
+          text: String(p),
+        })),
+      })
+    }
+    if (components.length > 0) {
+      templatePayload.components = components
+    }
   }
 
   const body: Record<string, unknown> = {

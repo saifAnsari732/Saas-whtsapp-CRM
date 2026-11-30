@@ -80,29 +80,75 @@ export async function POST(request: Request) {
 
     const resolvedTemplateName =
       typeof template?.name === 'string'
-        ? template.name
+        ? template.name.trim()
         : typeof body.template_name === 'string'
-          ? body.template_name
+          ? body.template_name.trim()
           : null;
 
     const resolvedTemplateLang =
       typeof template?.language === 'string'
-        ? template.language
+        ? template.language.trim()
         : typeof body.template_language === 'string'
-          ? body.template_language
+          ? body.template_language.trim()
           : 'en_US';
 
     const rawParams = template?.params ?? body.template_params;
-    const templateParams = Array.isArray(rawParams)
+    let templateParams = Array.isArray(rawParams)
       ? (rawParams as unknown[]).filter(
           (p): p is string => typeof p === 'string' || typeof p === 'number'
         ).map(String)
       : undefined;
 
-    const templateMessageParams =
+    // Header media URL from template.header_media_url, template.headerMediaUrl, or body.media_url
+    const headerMediaUrl =
+      typeof template?.header_media_url === 'string'
+        ? template.header_media_url.trim()
+        : typeof template?.headerMediaUrl === 'string'
+          ? template.headerMediaUrl.trim()
+          : typeof body.header_media_url === 'string'
+            ? body.header_media_url.trim()
+            : typeof body.media_url === 'string' && type === 'template'
+              ? body.media_url.trim()
+              : undefined;
+
+    const headerText =
+      typeof template?.header_text === 'string'
+        ? template.header_text
+        : typeof template?.headerText === 'string'
+          ? template.headerText
+          : undefined;
+
+    const buttonParams =
+      template?.button_params && typeof template.button_params === 'object'
+        ? (template.button_params as Record<number, string>)
+        : template?.buttonParams && typeof template.buttonParams === 'object'
+          ? (template.buttonParams as Record<number, string>)
+          : undefined;
+
+    // If template is hello_world (Meta built-in), strictly clear parameters
+    if (resolvedTemplateName?.toLowerCase() === 'hello_world') {
+      templateParams = [];
+    }
+
+    let templateMessageParams: Record<string, unknown> | undefined =
       rawParams && !Array.isArray(rawParams) && typeof rawParams === 'object'
-        ? rawParams
+        ? { ...(rawParams as Record<string, unknown>) }
         : undefined;
+
+    if (headerMediaUrl || headerText || buttonParams || (templateParams && templateParams.length > 0)) {
+      templateMessageParams = {
+        ...(templateMessageParams || {}),
+        ...(headerMediaUrl ? { headerMediaUrl } : {}),
+        ...(headerText ? { headerText } : {}),
+        ...(buttonParams ? { buttonParams } : {}),
+        ...(templateParams && templateParams.length > 0 ? { body: templateParams } : {}),
+      };
+    }
+
+    if (resolvedTemplateName?.toLowerCase() === 'hello_world') {
+      templateMessageParams = undefined;
+      templateParams = [];
+    }
 
     const interactivePayload =
       body.interactive_payload && typeof body.interactive_payload === 'object'

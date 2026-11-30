@@ -478,6 +478,24 @@ export async function sendMessageToConversation(
     // META CLOUD API FALLBACK
     // -----------------------------------------------------
     if (messageType === 'template') {
+      const isHello = templateName?.toLowerCase() === 'hello_world';
+      let resolvedMsgParams = isHello ? undefined : (templateMessageParams ?? undefined);
+      let resolvedParams = isHello ? [] : (templateParams || []);
+
+      // If template requires a media header and none was provided, supply default fallback
+      if (
+        templateRow &&
+        templateRow.header_type &&
+        ['image', 'video', 'document'].includes(templateRow.header_type) &&
+        !resolvedMsgParams?.headerMediaUrl &&
+        !templateRow.header_media_url
+      ) {
+        resolvedMsgParams = {
+          ...(resolvedMsgParams || {}),
+          headerMediaUrl: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80',
+        };
+      }
+
       const result = await sendTemplateMessage({
         phoneNumberId: config.phone_number_id,
         accessToken,
@@ -485,8 +503,8 @@ export async function sendMessageToConversation(
         templateName: templateName!,
         language: templateLanguage || 'en_US',
         template: templateRow ?? undefined,
-        messageParams: templateMessageParams ?? undefined,
-        params: templateParams || [],
+        messageParams: resolvedMsgParams,
+        params: resolvedParams,
         contextMessageId,
       });
       return result.messageId;

@@ -7,20 +7,28 @@ import { useAuth } from '@/hooks/use-auth';
 import { getClientAuth } from '@/lib/firebase/client';
 import {
   Activity,
+  AlertCircle,
   Check,
   CheckCircle2,
   Code2,
   Copy,
   ExternalLink,
+  Eye,
+  FileText,
   Globe,
+  Image as ImageIcon,
   KeyRound,
+  Layers,
   Loader2,
   Lock,
+  MessageSquare,
+  Phone,
   Play,
   Plus,
   RefreshCw,
   Send,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Terminal,
   Trash2,
@@ -101,8 +109,73 @@ interface ApiLogItem {
 interface TemplateOption {
   name: string;
   language: string;
+  category?: string;
+  header_type?: string | null;
+  header_content?: string | null;
+  header_media_url?: string | null;
   body_text?: string;
+  footer_text?: string | null;
+  buttons?: Array<{
+    type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER' | 'COPY_CODE';
+    text: string;
+    url?: string;
+    phone_number?: string;
+  }>;
 }
+
+const DEFAULT_SYSTEM_TEMPLATES: TemplateOption[] = [
+  {
+    name: 'hello_world',
+    language: 'en_US',
+    category: 'Utility',
+    header_type: 'none',
+    body_text: 'Welcome and congratulations! This message confirms that your WhatsApp Cloud API integration is live.',
+  },
+  {
+    name: 'order_status_update',
+    language: 'en_US',
+    category: 'Utility',
+    header_type: 'text',
+    header_content: 'Order Confirmed ✅',
+    body_text: 'Hello {{1}}, your order #{{2}} has been confirmed and is being processed for dispatch.\n\nEstimated Delivery: 2-3 business days.',
+    footer_text: 'Thank you for choosing us!',
+    buttons: [
+      { type: 'QUICK_REPLY', text: 'Track Package' },
+      { type: 'PHONE_NUMBER', text: 'Call Support', phone_number: '+919511450914' },
+    ],
+  },
+  {
+    name: 'kisan_digital',
+    language: 'en_US',
+    category: 'Marketing',
+    header_type: 'image',
+    header_media_url: 'https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80',
+    body_text: 'Hello {{1}}! Welcome to Kisan Digital. We bring modern agriculture tools and high-quality seeds directly to your doorstep.',
+    footer_text: 'Kisan Digital WhatsApp Official',
+    buttons: [
+      { type: 'URL', text: 'Visit Website', url: 'https://www.techmine.online' },
+      { type: 'QUICK_REPLY', text: 'Talk to Expert' },
+    ],
+  },
+  {
+    name: 'kisan_choice',
+    language: 'en_US',
+    category: 'Marketing',
+    header_type: 'image',
+    header_media_url: 'https://images.unsplash.com/photo-1595246140625-573b715d11dc?w=1200&q=80',
+    body_text: 'Dear {{1}}, thank you for your inquiry about Kisan Choice services. Our specialist will connect with you shortly.',
+    footer_text: 'Kisan Choice • Your Trusted Partner',
+  },
+  {
+    name: 'tech_mine',
+    language: 'en_US',
+    category: 'Marketing',
+    header_type: 'image',
+    header_media_url: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=1200&q=80',
+    body_text: 'Welcome to Techmine CRM! Accelerate your customer reach with official WhatsApp Cloud API automation and unified team inbox.',
+    footer_text: 'Powered by Techmine Online',
+  },
+];
 
 type CodeLang = 'curl' | 'nodejs' | 'python' | 'php';
 
@@ -136,7 +209,7 @@ export function DeveloperHub() {
   const [keys, setKeys] = useState<ApiKeyItem[]>([]);
   const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
   const [logs, setLogs] = useState<ApiLogItem[]>([]);
-  const [templates, setTemplates] = useState<TemplateOption[]>([]);
+  const [templates, setTemplates] = useState<TemplateOption[]>(DEFAULT_SYSTEM_TEMPLATES);
   const [loading, setLoading] = useState(true);
 
   // Create API key dialog state
@@ -170,9 +243,17 @@ export function DeveloperHub() {
   const [playCustomerName, setPlayCustomerName] = useState('Rahul Sharma');
   const [playType, setPlayType] = useState<'template' | 'text' | 'image' | 'document'>('template');
   const [playText, setPlayText] = useState('Hello! Your OTP verification code is 482910.');
-  const [playTemplateName, setPlayTemplateName] = useState('order_status_update');
+  const [playTemplateName, setPlayTemplateName] = useState('hello_world');
   const [playTemplateLang, setPlayTemplateLang] = useState('en_US');
-  const [playTemplateParams, setPlayTemplateParams] = useState('Rahul, ORD-9921');
+  const [playTemplateParams, setPlayTemplateParams] = useState('');
+  const [templateMediaUrl, setTemplateMediaUrl] = useState('https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&q=80');
+  const [templateVarValues, setTemplateVarValues] = useState<Record<string, string>>({
+    '1': 'Rahul Sharma',
+    '2': 'ORD-9921',
+    '3': 'In Transit',
+    'name': 'Rahul Sharma',
+    'order_id': 'ORD-9921',
+  });
   const [playMediaUrl, setPlayMediaUrl] = useState('https://example.com/invoice.pdf');
   const [codeLang, setCodeLang] = useState<CodeLang>('nodejs');
   const [sendingTest, setSendingTest] = useState(false);
@@ -208,11 +289,20 @@ export function DeveloperHub() {
       }
       if (tmplRes.ok) {
         const d = await tmplRes.json();
-        const list = Array.isArray(d.templates) ? d.templates : [];
-        setTemplates(list);
-        if (list.length > 0 && !list.some((t: any) => t.name === playTemplateName)) {
-          setPlayTemplateName(list[0].name);
-          setPlayTemplateLang(list[0].language || 'en_US');
+        const serverList: TemplateOption[] = Array.isArray(d.templates) ? d.templates : [];
+        const merged: TemplateOption[] = [...serverList];
+        for (const def of DEFAULT_SYSTEM_TEMPLATES) {
+          if (!merged.some((m) => m.name.toLowerCase() === def.name.toLowerCase())) {
+            merged.push(def);
+          }
+        }
+        setTemplates(merged);
+        if (merged.length > 0 && !merged.some((t: any) => t.name.toLowerCase() === playTemplateName.toLowerCase())) {
+          setPlayTemplateName(merged[0].name);
+          setPlayTemplateLang(merged[0].language || 'en_US');
+          if (merged[0].header_media_url) {
+            setTemplateMediaUrl(merged[0].header_media_url);
+          }
         }
       }
     } catch (err) {
@@ -227,14 +317,52 @@ export function DeveloperHub() {
   }, [loadAll]);
 
   const activeTemplate = useMemo(() => {
-    return templates.find((t) => t.name === playTemplateName) || null;
+    const found = templates.find((t) => t.name.toLowerCase() === playTemplateName.trim().toLowerCase());
+    if (found) return found;
+    return DEFAULT_SYSTEM_TEMPLATES.find((t) => t.name.toLowerCase() === playTemplateName.trim().toLowerCase()) || null;
   }, [templates, playTemplateName]);
 
-  const selectedTemplateVarCount = useMemo(() => {
-    if (!activeTemplate?.body_text) return 0;
-    const matches = activeTemplate.body_text.match(/\{\{\d+\}\}/g);
-    return matches ? matches.length : 0;
+  const isHelloWorld = useMemo(() => {
+    return playTemplateName.trim().toLowerCase() === 'hello_world';
+  }, [playTemplateName]);
+
+  const hasMediaHeader = useMemo(() => {
+    const ht = (activeTemplate?.header_type || '').toLowerCase();
+    return ['image', 'video', 'document'].includes(ht);
   }, [activeTemplate]);
+
+  const detectedVariables = useMemo(() => {
+    if (isHelloWorld) return [];
+    if (!activeTemplate?.body_text) return [];
+    const matches = activeTemplate.body_text.match(/\{\{([a-zA-Z0-9_-]+)\}\}/g);
+    if (!matches) return [];
+    return Array.from(new Set(matches.map((m) => m.replace(/[{}]/g, '').trim())));
+  }, [activeTemplate, isHelloWorld]);
+
+  const handleSelectTemplate = (name: string) => {
+    setPlayTemplateName(name);
+    const found = templates.find((t) => t.name.toLowerCase() === name.toLowerCase())
+      || DEFAULT_SYSTEM_TEMPLATES.find((t) => t.name.toLowerCase() === name.toLowerCase());
+    if (found) {
+      if (found.language) setPlayTemplateLang(found.language);
+      if (found.header_media_url) setTemplateMediaUrl(found.header_media_url);
+    }
+  };
+
+  const renderedBodyText = useMemo(() => {
+    if (isHelloWorld) {
+      return 'Welcome and congratulations! This message confirms that your WhatsApp Cloud API integration is live.';
+    }
+    if (!activeTemplate?.body_text) {
+      return playText;
+    }
+    let txt = activeTemplate.body_text;
+    detectedVariables.forEach((v, idx) => {
+      const val = templateVarValues[v]?.trim() || `[Var ${idx + 1}]`;
+      txt = txt.replaceAll(`{{${v}}}`, val);
+    });
+    return txt;
+  }, [activeTemplate, isHelloWorld, detectedVariables, templateVarValues, playText]);
 
   // Build request JSON payload dynamically from form controls
   const requestPayload = useMemo(() => {
@@ -247,17 +375,24 @@ export function DeveloperHub() {
     if (playType === 'text') {
       base.text = playText;
     } else if (playType === 'template') {
-      const params = selectedTemplateVarCount > 0
-        ? playTemplateParams
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
-      base.template = {
+      const tmplObj: Record<string, unknown> = {
         name: playTemplateName.trim() || 'hello_world',
         language: playTemplateLang.trim() || 'en_US',
-        ...(params.length > 0 ? { params } : {}),
       };
+
+      if (hasMediaHeader && templateMediaUrl.trim()) {
+        tmplObj.header_media_url = templateMediaUrl.trim();
+      }
+
+      if (!isHelloWorld) {
+        if (detectedVariables.length > 0) {
+          tmplObj.params = detectedVariables.map((v, idx) => templateVarValues[v]?.trim() || `Value_${idx + 1}`);
+        } else if (playTemplateParams.trim()) {
+          tmplObj.params = playTemplateParams.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+      }
+
+      base.template = tmplObj;
     } else if (playType === 'image' || playType === 'document') {
       base.media_url = playMediaUrl.trim();
       if (playText.trim()) base.text = playText.trim();
@@ -272,6 +407,11 @@ export function DeveloperHub() {
     playText,
     playTemplateName,
     playTemplateLang,
+    hasMediaHeader,
+    templateMediaUrl,
+    isHelloWorld,
+    detectedVariables,
+    templateVarValues,
     playTemplateParams,
     playMediaUrl,
   ]);
@@ -304,7 +444,12 @@ console.log("WhatsApp API Response:", result);`;
     }
 
     if (codeLang === 'python') {
-      return `# Python (Django / FastAPI / Flask) — Send WhatsApp Message
+      const pyPayload = jsonPretty
+        .replace(/:\s*true/g, ': True')
+        .replace(/:\s*false/g, ': False')
+        .replace(/:\s*null/g, ': None');
+
+      return `# Python (Django / FastAPI / Flask / Celery) — Send WhatsApp Message
 import requests
 
 url = "${endpoint}"
@@ -312,7 +457,7 @@ headers = {
     "Authorization": "Bearer ${keyDisplay}",
     "Content-Type": "application/json",
 }
-payload = ${jsonPretty}
+payload = ${pyPayload}
 
 response = requests.post(url, json=payload, headers=headers, timeout=15)
 print(response.status_code, response.json())`;
@@ -321,7 +466,8 @@ print(response.status_code, response.json())`;
     return `<?php
 // PHP / Laravel / WordPress / WooCommerce — Send WhatsApp Message
 $ch = curl_init("${endpoint}");
-$payload = json_encode(${jsonPretty}, JSON_UNESCAPED_SLASHES);
+
+$payload = json_encode(json_decode('${jsonPretty.replace(/'/g, "\\'")}'), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
 curl_setopt_array($ch, [
     CURLOPT_POST => true,
@@ -334,8 +480,11 @@ curl_setopt_array($ch, [
 ]);
 
 $response = curl_exec($ch);
+$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
-echo $response;`;
+
+echo "HTTP Code: " . $httpCode . "\\n";
+echo "Response: " . $response . "\\n";`;
   }, [playApiKey, baseUrl, requestPayload, codeLang]);
 
   async function handleCreateKey() {
@@ -748,68 +897,222 @@ echo $response;`;
                 </div>
 
                 {playType === 'template' && (
-                  <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="col-span-2 space-y-1">
-                        <Label className="text-xs">Template Name</Label>
-                        {templates.length > 0 ? (
-                          <Select
-                            value={playTemplateName}
-                            onValueChange={(v) => {
-                              if (!v) return;
-                              setPlayTemplateName(v);
-                              const found = templates.find((t) => t.name === v);
-                              if (found?.language) setPlayTemplateLang(found.language);
-                            }}
-                          >
-                            <SelectTrigger className="text-xs font-mono">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {templates.map((t) => (
+                  <div className="space-y-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 shadow-xs">
+                    {/* Header: Template Name + Language */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="sm:col-span-2 space-y-1">
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                          <span>Choose WhatsApp Template</span>
+                          <span className="text-[10px] text-muted-foreground font-mono">
+                            {templates.length} Available
+                          </span>
+                        </Label>
+                        <Select
+                          value={playTemplateName}
+                          onValueChange={handleSelectTemplate}
+                        >
+                          <SelectTrigger className="text-xs font-mono h-9 bg-white dark:bg-slate-950">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="max-h-64">
+                            {templates.map((t) => {
+                              const varCount = t.body_text
+                                ? (t.body_text.match(/\{\{([a-zA-Z0-9_-]+)\}\}/g) || []).length
+                                : 0;
+                              const isMedia = ['image', 'video', 'document'].includes(
+                                (t.header_type || '').toLowerCase()
+                              );
+                              return (
                                 <SelectItem key={`${t.name}_${t.language}`} value={t.name}>
-                                  {t.name} ({t.language})
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold">{t.name}</span>
+                                    <span className="text-[10px] text-muted-foreground">({t.language})</span>
+                                    {isMedia && <span className="text-[10px] text-indigo-500 font-bold">🖼️ media</span>}
+                                    {varCount === 0 ? (
+                                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">✓ 0 vars</span>
+                                    ) : (
+                                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold">({varCount} vars)</span>
+                                    )}
+                                  </div>
                                 </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          <Input
-                            value={playTemplateName}
-                            onChange={(e) => setPlayTemplateName(e.target.value)}
-                            placeholder="hello_world"
-                            className="font-mono text-xs"
-                          />
-                        )}
+                              );
+                            })}
+                          </SelectContent>
+                        </Select>
                       </div>
+
                       <div className="space-y-1">
-                        <Label className="text-xs">Language</Label>
+                        <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Language Code</Label>
                         <Input
                           value={playTemplateLang}
                           onChange={(e) => setPlayTemplateLang(e.target.value)}
                           placeholder="en_US"
-                          className="font-mono text-xs"
+                          className="font-mono text-xs h-9 bg-white dark:bg-slate-950"
                         />
                       </div>
                     </div>
 
-                    {selectedTemplateVarCount > 0 ? (
-                      <div className="space-y-1">
-                        <Label className="text-xs">
-                          Template Variables ({selectedTemplateVarCount} required, comma-separated)
-                        </Label>
+                    {/* Metadata Badges */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <Badge variant="outline" className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono">
+                        {activeTemplate?.category || 'Utility'}
+                      </Badge>
+                      {hasMediaHeader ? (
+                        <Badge className="text-[10px] bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border border-indigo-500/30">
+                          🖼️ {activeTemplate?.header_type?.toUpperCase()} Header Required
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px] text-slate-500">
+                          ⚡ Text Only Template
+                        </Badge>
+                      )}
+                      {isHelloWorld || detectedVariables.length === 0 ? (
+                        <Badge className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                          ✓ 0 Parameters Needed
+                        </Badge>
+                      ) : (
+                        <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+                          ⚙️ {detectedVariables.length} Parameters Required
+                        </Badge>
+                      )}
+                    </div>
+
+                    {/* Media Header URL input (if template has image/video/doc header) */}
+                    {hasMediaHeader && (
+                      <div className="space-y-1.5 rounded-xl border border-indigo-500/20 bg-indigo-50/50 dark:bg-indigo-950/20 p-3">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
+                            <ImageIcon className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                            Header Media HTTPS URL
+                          </Label>
+                          <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-mono">
+                            Image / Video / PDF
+                          </span>
+                        </div>
                         <Input
-                          value={playTemplateParams}
-                          onChange={(e) => setPlayTemplateParams(e.target.value)}
-                          placeholder="e.g. Rahul, ORD-9921"
-                          className="text-xs font-mono"
+                          value={templateMediaUrl}
+                          onChange={(e) => setTemplateMediaUrl(e.target.value)}
+                          placeholder="https://your-domain.com/banner.jpg"
+                          className="text-xs font-mono h-8 bg-white dark:bg-slate-950 border-indigo-200 dark:border-indigo-800"
                         />
-                      </div>
-                    ) : (
-                      <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-[11px] text-emerald-700 dark:text-emerald-400">
-                        ✓ This template has no variables (0 parameters needed). Ready to send!
+                        {templateMediaUrl && templateMediaUrl.startsWith('http') && (
+                          <div className="flex items-center gap-2 pt-1 text-[11px] text-muted-foreground">
+                            <span className="text-indigo-600 dark:text-indigo-400 font-medium">Link:</span>
+                            <span className="truncate max-w-[280px] font-mono text-[10px]">{templateMediaUrl}</span>
+                          </div>
+                        )}
                       </div>
                     )}
+
+                    {/* Variable Inputs */}
+                    {isHelloWorld || detectedVariables.length === 0 ? (
+                      <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs text-emerald-700 dark:text-emerald-400 flex items-start gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                        <div>
+                          <p className="font-semibold">Ready to Send — No Variables Required</p>
+                          <p className="text-[11px] text-emerald-600/90 dark:text-emerald-400/90 mt-0.5">
+                            This template is approved by Meta with zero parameters. The request will dispatch instantly without errors.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-2 rounded-xl border border-border/80 bg-white dark:bg-slate-950 p-3">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                            Template Variables ({detectedVariables.length} detected)
+                          </Label>
+                          <span className="text-[10px] text-muted-foreground">
+                            Fills {'{{1}}'}, {'{{2}}'} in body
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {detectedVariables.map((v) => (
+                            <div key={v} className="space-y-1">
+                              <Label className="text-[11px] font-mono text-muted-foreground">
+                                Variable {'{{' + v + '}}'}
+                              </Label>
+                              <Input
+                                value={templateVarValues[v] ?? ''}
+                                onChange={(e) =>
+                                  setTemplateVarValues((prev) => ({ ...prev, [v]: e.target.value }))
+                                }
+                                placeholder={`Value for {{${v}}}`}
+                                className="text-xs font-mono h-8 bg-slate-50 dark:bg-slate-900"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Real-time WhatsApp Message Preview Card */}
+                    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                          <Smartphone className="h-3.5 w-3.5 text-emerald-500" />
+                          Live WhatsApp Message Preview
+                        </span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-mono">
+                          Recipients See This
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 shadow-xs space-y-2 text-xs">
+                        {/* Header Media Banner */}
+                        {hasMediaHeader && templateMediaUrl && (
+                          <div className="w-full h-28 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden flex items-center justify-center relative">
+                            <img
+                              src={templateMediaUrl}
+                              alt="Header preview"
+                              className="w-full h-full object-cover"
+                              onError={(e) => {
+                                (e.target as HTMLElement).style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {/* Text Header (if any) */}
+                        {activeTemplate?.header_content && (
+                          <div className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+                            {activeTemplate.header_content}
+                          </div>
+                        )}
+
+                        {/* Rendered Body Text */}
+                        <div className="whitespace-pre-line text-slate-700 dark:text-slate-300 leading-relaxed text-[11px] font-sans">
+                          {renderedBodyText}
+                        </div>
+
+                        {/* Footer Text (if any) */}
+                        {activeTemplate?.footer_text && (
+                          <div className="text-[10px] text-muted-foreground border-t border-slate-100 dark:border-slate-800 pt-1">
+                            {activeTemplate.footer_text}
+                          </div>
+                        )}
+
+                        {/* Action Buttons (if any) */}
+                        {activeTemplate?.buttons && activeTemplate.buttons.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800">
+                            {activeTemplate.buttons.map((btn, i) => (
+                              <span
+                                key={i}
+                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+                              >
+                                {btn.type === 'PHONE_NUMBER' ? (
+                                  <Phone className="h-2.5 w-2.5" />
+                                ) : btn.type === 'URL' ? (
+                                  <ExternalLink className="h-2.5 w-2.5" />
+                                ) : (
+                                  <MessageSquare className="h-2.5 w-2.5" />
+                                )}
+                                {btn.text}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
