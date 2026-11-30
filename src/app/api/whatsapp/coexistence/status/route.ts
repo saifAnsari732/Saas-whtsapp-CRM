@@ -22,7 +22,12 @@ async function handleStatus(request: Request) {
       base64Qr = await QRCode.toDataURL(qr);
     }
 
-    const normalizedState = status === "connected" ? "open" : status;
+    const normalizedState =
+      status === "connected"
+        ? "open"
+        : base64Qr
+          ? "waiting_scan"
+          : status;
 
     return NextResponse.json({
       success: true,
@@ -30,6 +35,11 @@ async function handleStatus(request: Request) {
       status: normalizedState,
       qr: base64Qr,
       user: deviceUser,
+      data: {
+        qrcode: {
+          base64: base64Qr,
+        },
+      },
     });
   } catch (error: any) {
     console.error("Native Baileys Status Error:", error);

@@ -630,6 +630,7 @@ export async function connectToWhatsApp(userId: string) {
         console.log(`New QR code received for user ${userId}`);
         global.waQrs[userId] = qr;
         global.waStatuses[userId] = 'waiting_scan';
+        global.waConnectionLocks[userId] = false;
       }
 
       if (connection === 'close') {
@@ -810,9 +811,8 @@ export function getStatus(userId: string) {
     };
   }
 
-  // 2. If socket is currently waiting for QR scan
-  const currentStatus = global.waStatuses[userId];
-  if (currentStatus === 'waiting_scan' && global.waQrs[userId]) {
+  // 2. If QR code is currently available, always prioritize returning it!
+  if (global.waQrs?.[userId]) {
     return {
       status: 'waiting_scan',
       qr: global.waQrs[userId],

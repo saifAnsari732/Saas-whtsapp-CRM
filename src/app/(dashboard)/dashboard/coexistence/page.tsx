@@ -376,12 +376,12 @@ export default function CoexistenceSetupPage() {
             localStorage.setItem(`wacrm_coex_status_${currentUserId}`, "connected");
           }
           setQrCodeBase64(null);
-        } else if (currentStatus === "scan_qr" && data.qr) {
+        } else if ((currentStatus === "scan_qr" || currentStatus === "waiting_scan" || Boolean(data.qr)) && data.qr) {
           if (!wasConnected) {
-            setStatus("scan_qr");
+            setStatus("waiting_scan");
             setQrCodeBase64(data.qr);
             setConnectedUser(null);
-            pollTimeout = setTimeout(verifyStatusOnce, 3000);
+            pollTimeout = setTimeout(verifyStatusOnce, 2500);
           } else {
             // Already connected previously — do NOT drop to QR screen unless explicitly logged out
             setStatus("open");
@@ -389,8 +389,12 @@ export default function CoexistenceSetupPage() {
           }
         } else if (currentStatus === "connecting" || currentStatus === "reconnecting") {
           // Socket is reconnecting — maintain connected UI, do NOT wipe session
-          setStatus("open");
-          pollTimeout = setTimeout(verifyStatusOnce, 5000);
+          if (wasConnected) {
+            setStatus("open");
+            pollTimeout = setTimeout(verifyStatusOnce, 5000);
+          } else {
+            pollTimeout = setTimeout(verifyStatusOnce, 2500);
+          }
         } else {
           // Status is disconnected/closed:
           if (wasConnected) {
@@ -410,9 +414,11 @@ export default function CoexistenceSetupPage() {
               pollTimeout = setTimeout(verifyStatusOnce, 6000);
             }
           } else {
-            setStatus("disconnected");
-            setQrCodeBase64(null);
-            setConnectedUser(null);
+            // If qrCodeBase64 is active on screen, don't wipe it out on a temporary 'disconnected' status pulse!
+            if (!qrCodeBase64) {
+              setStatus("disconnected");
+              setConnectedUser(null);
+            }
           }
         }
       } catch (error) { 
@@ -890,22 +896,87 @@ export default function CoexistenceSetupPage() {
     fetchSettings();
   }, [isConnected]);
 
+  // Active QR scan detection effect: polls while QR is visible on screen to detect when phone links
+  useEffect(() => {
+    if (!qrCodeBase64 || isConnected) return;
+
+    let active = true;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch("/api/whatsapp/coexistence/status", { method: "POST" });
+        if (!res.ok || !active) return;
+        const data = await res.json();
+        const currentStatus = data.state || data.status;
+        if (currentStatus === "connected" || currentStatus === "open" || currentStatus === "PAIRED") {
+          setQrCodeBase64(null);
+          setStatus("open");
+          if (data.user) {
+            setConnectedUser(data.user);
+            if (user?.id && typeof window !== "undefined") {
+              localStorage.setItem(`wacrm_coex_user_${user.id}`, JSON.stringify(data.user));
+              localStorage.setItem(`wacrm_coex_status_${user.id}`, "connected");
+            }
+          }
+          toast.success("WhatsApp Phone Connected Successfully! 🎉");
+        } else if (data.qr && data.qr !== qrCodeBase64) {
+          setQrCodeBase64(data.qr);
+        }
+      } catch (e) {
+        console.warn("QR poll note:", e);
+      }
+    }, 2500);
+
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [qrCodeBase64, isConnected, user?.id]);
+
   const handleCreateInstance = async () => {
     setLoading(true);
     try {
       const res = await fetch("/api/whatsapp/coexistence/create-instance", { method: "POST" });
       if (!res.ok) {
-        const error = await res.json();
+        const error = await res.json().catch(() => ({}));
         throw new Error(error.error || `API error: ${res.status}`);
       }
       
       const data = await res.json();
-      if (data.data?.qrcode?.base64 || data.qr) {
-        setQrCodeBase64(data.data?.qrcode?.base64 || data.qr);
+      const qr = data.data?.qrcode?.base64 || data.qr;
+      if (qr) {
+        setQrCodeBase64(qr);
+        setStatus("waiting_scan");
         toast.success("QR Code generated! Scan with your WhatsApp app.");
-        if (data.state) setStatus(data.state);
+      } else if (data.state === "open" || data.status === "connected") {
+        setStatus("open");
+        if (data.user) setConnectedUser(data.user);
+        toast.success("WhatsApp is already connected!");
       } else {
-        toast.error("QR code not generated. Please try again.");
+        // Fallback polling loop (up to 15 seconds) in case WhatsApp noise handshake is finishing
+        let foundQr = null;
+        for (let i = 0; i < 6; i++) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const checkRes = await fetch("/api/whatsapp/coexistence/status", { method: "POST" });
+          if (checkRes.ok) {
+            const checkData = await checkRes.json();
+            const polledQr = checkData.data?.qrcode?.base64 || checkData.qr;
+            if (polledQr) {
+              foundQr = polledQr;
+              setQrCodeBase64(polledQr);
+              setStatus("waiting_scan");
+              toast.success("QR Code generated! Scan with your WhatsApp app.");
+              break;
+            } else if (checkData.state === "open" || checkData.status === "connected") {
+              setStatus("open");
+              if (checkData.user) setConnectedUser(checkData.user);
+              toast.success("WhatsApp is connected!");
+              break;
+            }
+          }
+        }
+        if (!foundQr) {
+          toast.error("QR code generation timed out. Please click again to retry.");
+        }
       }
     } catch (error: any) { 
       toast.error(error.message || "Failed to create instance"); 
