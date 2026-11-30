@@ -39,6 +39,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { 
   ChatbotSettings, 
+  ChatbotChannel,
   BotMode, 
   BotPersona, 
   KeywordRule, 
@@ -50,7 +51,12 @@ import {
 } from '@/lib/chatbot/types';
 import { cn } from '@/lib/utils';
 
-export function ChatbotStudio() {
+interface ChatbotStudioProps {
+  channel?: ChatbotChannel;
+}
+
+export function ChatbotStudio({ channel = 'coexistence' }: ChatbotStudioProps) {
+  const isCloud = channel === 'cloud_api';
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('bot_engine');
@@ -60,10 +66,14 @@ export function ChatbotStudio() {
   const [botMode, setBotMode] = useState<BotMode>('hybrid');
   const [persona, setPersona] = useState<BotPersona>('sales');
   const [systemPrompt, setSystemPrompt] = useState(PERSONA_PROMPTS.sales.prompt);
-  const [typingDelay, setTypingDelay] = useState(2);
+  const [typingDelay, setTypingDelay] = useState(isCloud ? 1 : 2);
   const [maxReplies, setMaxReplies] = useState(6);
   const [welcomeEnabled, setWelcomeEnabled] = useState(true);
-  const [welcomeMessage, setWelcomeMessage] = useState('Hi {name}! Welcome to our WhatsApp service. How can we assist you today?');
+  const [welcomeMessage, setWelcomeMessage] = useState(
+    isCloud 
+      ? 'Hello {name}! 👋 Welcome to our official WhatsApp Business account. How may we assist you today?' 
+      : 'Hi {name}! Welcome to our WhatsApp service. How can we assist you today?'
+  );
   const [fallbackMessage, setFallbackMessage] = useState('Thank you for your message! Our team has received your query and will reply shortly.');
   const [awayEnabled, setAwayEnabled] = useState(false);
   const [awayMessage, setAwayMessage] = useState('Thank you for reaching out! We are currently outside our business hours and will respond shortly.');
@@ -82,7 +92,13 @@ export function ChatbotStudio() {
 
   // Simulator / Test State
   const [simMessages, setSimMessages] = useState<Array<{ sender: 'user' | 'bot'; text: string; time: string; tag?: string }>>([
-    { sender: 'bot', text: 'Hello! I am your AI Auto-Reply Assistant. Type any question or keyword to test my responses in real-time!', time: '10:00 AM' }
+    { 
+      sender: 'bot', 
+      text: isCloud 
+        ? 'Hello! I am your Meta Cloud API AI Auto-Reply Assistant. Type any question or keyword to test my responses in real-time!' 
+        : 'Hello! I am your WhatsApp Coexistence AI Assistant. Type any question or keyword to test my responses in real-time!', 
+      time: '10:00 AM' 
+    }
   ]);
   const [simInput, setSimInput] = useState('');
   const [isSimTyping, setIsSimTyping] = useState(false);
@@ -94,7 +110,7 @@ export function ChatbotStudio() {
 
     const fetchConfig = async () => {
       try {
-        const res = await fetch('/api/chatbot/config', { signal: controller.signal });
+        const res = await fetch(`/api/chatbot/config?channel=${channel}`, { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.config) {
@@ -103,7 +119,7 @@ export function ChatbotStudio() {
             setBotMode(c.bot_mode || 'hybrid');
             setPersona(c.persona || 'sales');
             setSystemPrompt(c.system_prompt || PERSONA_PROMPTS.sales.prompt);
-            setTypingDelay(c.typing_delay_seconds || 2);
+            setTypingDelay(c.typing_delay_seconds || (isCloud ? 1 : 2));
             setMaxReplies(c.max_replies_per_conv || 6);
             setWelcomeEnabled(c.welcome_enabled ?? true);
             setWelcomeMessage(c.welcome_message || '');
@@ -133,13 +149,14 @@ export function ChatbotStudio() {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, []);
+  }, [channel, isCloud]);
 
   // Save all settings
   const handleSaveConfig = async () => {
     setSaving(true);
     try {
-      const payload: Partial<ChatbotSettings> = {
+      const payload: Partial<ChatbotSettings> & { channel: ChatbotChannel } = {
+        channel,
         is_active: isActive,
         bot_mode: botMode,
         persona,
@@ -153,8 +170,8 @@ export function ChatbotStudio() {
         away_message: awayMessage,
         keyword_rules: keywordRules,
         follow_up_sequence: {
-          id: 'seq-default',
-          name: 'Lead Re-engagement Follow-up',
+          id: `seq-${channel}-default`,
+          name: isCloud ? 'Meta Cloud API Lead Sequence' : 'Coexistence Lead Follow-up',
           is_active: followUpActive,
           trigger_event: 'no_reply_inbound',
           cancel_on_reply: true,
@@ -169,7 +186,7 @@ export function ChatbotStudio() {
       });
 
       if (!res.ok) throw new Error('Failed to save settings');
-      toast.success('Chatbot & Follow-up settings saved successfully!');
+      toast.success(`${isCloud ? 'Cloud API' : 'Coexistence'} Chatbot & Follow-up settings saved successfully!`);
     } catch (err: any) {
       toast.error(err.message || 'Error saving settings');
     } finally {
@@ -247,10 +264,14 @@ export function ChatbotStudio() {
   const handleRunFollowUpsNow = async () => {
     setRunningFollowUps(true);
     try {
-      const res = await fetch('/api/chatbot/followups/run', { method: 'POST' });
+      const res = await fetch(`/api/chatbot/followups/run?channel=${channel}`, { 
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel }),
+      });
       const data = await res.json();
       if (data.success) {
-        toast.success(`Follow-up runner executed! Dispatched: ${data.sent} messages.`);
+        toast.success(`Follow-up runner executed for ${isCloud ? 'Cloud API' : 'Coexistence'}! Checked: ${data.checked}, Dispatched: ${data.sent} messages.`);
       }
     } catch (err: any) {
       toast.error('Failed to trigger follow-up runner');
@@ -273,7 +294,7 @@ export function ChatbotStudio() {
       const res = await fetch('/api/chatbot/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: userText, contactName: 'Alex' }),
+        body: JSON.stringify({ message: userText, contactName: 'Alex', channel }),
       });
       const data = await res.json();
 
@@ -327,36 +348,68 @@ export function ChatbotStudio() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Top Banner & Master Switch */}
-      <Card className="border-border/80 bg-gradient-to-br from-card via-card to-emerald-500/5 shadow-xs overflow-hidden rounded-2xl">
+      <Card className={cn(
+        "border-border/80 bg-gradient-to-br shadow-xs overflow-hidden rounded-2xl",
+        isCloud ? "from-card via-card to-blue-500/5" : "from-card via-card to-emerald-500/5"
+      )}>
         <CardContent className="p-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="h-14 w-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/20 shadow-xs">
-                <Bot className="h-7 w-7" />
+              <div className={cn(
+                "h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs",
+                isCloud
+                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+              )}>
+                {isCloud ? <Cloud className="h-7 w-7" /> : <Bot className="h-7 w-7" />}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-2xl font-black text-foreground">AI Auto-Reply Chatbot & Follow-ups</h2>
-                  <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 font-bold text-[10px] uppercase tracking-wider">
-                    WhatsApp Coexistence Engine
+                  <h2 className="text-2xl font-black text-foreground">
+                    {isCloud ? "Meta Cloud API Auto-Reply & Follow-ups" : "AI Auto-Reply Chatbot & Follow-ups"}
+                  </h2>
+                  <Badge className={cn(
+                    "font-bold text-[10px] uppercase tracking-wider border",
+                    isCloud
+                      ? "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/25"
+                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25"
+                  )}>
+                    {isCloud ? "Official Meta WABA Engine" : "WhatsApp Coexistence Engine"}
                   </Badge>
                   <Badge variant="outline" className={cn(
                     "font-bold text-xs px-2.5 py-0.5 rounded-full flex items-center gap-1.5",
-                    isActive ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30" : "bg-muted text-muted-foreground"
+                    isActive 
+                      ? (isCloud ? "bg-blue-500/10 text-blue-600 border-blue-500/30" : "bg-emerald-500/10 text-emerald-600 border-emerald-500/30") 
+                      : "bg-muted text-muted-foreground"
                   )}>
-                    <span className={cn("h-2 w-2 rounded-full", isActive ? "bg-emerald-500 animate-pulse" : "bg-muted-foreground")} />
-                    {isActive ? "LIVE ON LINKED PHONE" : "ENGINE PAUSED"}
+                    <span className={cn(
+                      "h-2 w-2 rounded-full", 
+                      isActive 
+                        ? (isCloud ? "bg-blue-500 animate-pulse" : "bg-emerald-500 animate-pulse") 
+                        : "bg-muted-foreground"
+                    )} />
+                    {isActive 
+                      ? (isCloud ? "LIVE ON CLOUD API" : "LIVE ON LINKED PHONE") 
+                      : "ENGINE PAUSED"}
                   </Badge>
                 </div>
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                  Dedicated auto-responder for your paired WhatsApp phone. Handles 24/7 AI chat replies, keyword matching, welcome greetings, and automated lead follow-up sequences with <strong className="text-foreground font-semibold">zero Meta per-conversation charges</strong>. Operates independently from the Meta Cloud API bot.
+                  {isCloud ? (
+                    <>
+                      Dedicated auto-responder for your official <strong className="text-foreground font-semibold">Meta WhatsApp Business API (WABA)</strong>. Handles 24/7 AI chat replies, keyword matching, welcome greetings, and automated lead follow-up sequences within the Meta 24-hour customer window. Operates independently from the Coexistence bot.
+                    </>
+                  ) : (
+                    <>
+                      Dedicated auto-responder for your paired WhatsApp phone. Handles 24/7 AI chat replies, keyword matching, welcome greetings, and automated lead follow-up sequences with <strong className="text-foreground font-semibold">zero Meta per-conversation charges</strong>. Operates independently from the Meta Cloud API bot.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-4 self-end lg:self-center">
               <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-muted/60 border border-border/80">
-                <Power className={cn("h-4 w-4", isActive ? "text-emerald-500" : "text-muted-foreground")} />
+                <Power className={cn("h-4 w-4", isActive ? (isCloud ? "text-blue-500" : "text-emerald-500") : "text-muted-foreground")} />
                 <span className="text-xs font-bold text-foreground">Auto-Reply Engine</span>
                 <Switch checked={isActive} onCheckedChange={setIsActive} />
               </div>
@@ -364,7 +417,10 @@ export function ChatbotStudio() {
               <Button 
                 onClick={handleSaveConfig} 
                 disabled={saving}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-2 px-5 h-10"
+                className={cn(
+                  "text-white font-bold text-xs rounded-xl shadow-xs gap-2 px-5 h-10",
+                  isCloud ? "bg-blue-600 hover:bg-blue-700" : "bg-emerald-600 hover:bg-emerald-700"
+                )}
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Save Changes

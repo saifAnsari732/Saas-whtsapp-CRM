@@ -131,7 +131,7 @@ export default function AgentsPage() {
               </p>
             </div>
           </div>
-          <ChatbotStudio />
+          <ChatbotStudio channel="coexistence" />
         </TabsContent>
 
         {/* CONTENT 2: META CLOUD API BOT */}
@@ -148,11 +148,11 @@ export default function AgentsPage() {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                This bot runs independently on your Meta WhatsApp Business API number. Powered by your AI Knowledge Base, template trigger filtering, 24-hour window compliance, and human agent handoff.
+                This bot runs independently on your Meta WhatsApp Business API number. Handles 24/7 AI chat replies, keyword matching, welcome greetings, and automated lead follow-up sequences within the Meta 24-hour customer window.
               </p>
             </div>
           </div>
-          <AiConfig />
+          <ChatbotStudio channel="cloud_api" />
         </TabsContent>
 
         {/* CONTENT 3: AI KEYS & MODEL CONFIG */}

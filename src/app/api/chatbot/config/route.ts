@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { getChatbotConfig, saveChatbotConfig, getFollowUpQueue } from '@/lib/chatbot/storage';
+import { ChatbotChannel } from '@/lib/chatbot/types';
 
 export async function GET(req: Request) {
   try {
@@ -9,13 +10,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const { searchParams } = new URL(req.url);
+    const rawChannel = searchParams.get('channel');
+    const channel: ChatbotChannel = rawChannel === 'cloud_api' ? 'cloud_api' : 'coexistence';
+
     const accountId = accCtx.accountId || accCtx.user.uid;
     const userId = accCtx.user.uid;
-    const config = await getChatbotConfig(accountId, userId);
-    const queue = getFollowUpQueue(accountId);
+    const config = await getChatbotConfig(accountId, userId, channel);
+    const queue = await getFollowUpQueue(accountId, channel);
 
     return NextResponse.json({
       success: true,
+      channel,
       config,
       queue,
       stats: {
@@ -41,10 +47,12 @@ export async function POST(req: Request) {
     const userId = accCtx.user.uid;
     const body = await req.json();
 
-    const updated = await saveChatbotConfig(accountId, userId, body);
+    const channel: ChatbotChannel = body.channel === 'cloud_api' ? 'cloud_api' : 'coexistence';
+    const updated = await saveChatbotConfig(accountId, userId, body, channel);
 
     return NextResponse.json({
       success: true,
+      channel,
       config: updated,
     });
   } catch (error: any) {

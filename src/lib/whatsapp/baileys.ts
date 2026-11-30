@@ -651,6 +651,7 @@ export async function connectToWhatsApp(userId: string) {
                       senderJid: jid,
                       messageText: cleanInbound,
                       senderName: pushName || undefined,
+                      channel: 'coexistence',
                     });
 
                     if (result.shouldReply && result.replyText) {

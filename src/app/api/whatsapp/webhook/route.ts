@@ -1179,11 +1179,38 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
-  // flow runner did NOT consume (flows win over the LLM), and only when
-  // the account has enabled it. Awaited inside `after()` (same reason as
-  // the webhook dispatch below); `dispatchInboundToAiReply` owns its
-  // eligibility gates + try/catch and never throws.
+  // Cloud API Chatbot & Auto-Reply Processor (Channel: 'cloud_api')
+  if (!flowConsumed && inboundText.trim()) {
+    try {
+      const { processIncomingMessage } = await import('@/lib/chatbot/processor');
+      const botResult = await processIncomingMessage({
+        accountId,
+        userId: configOwnerUserId,
+        senderJid: senderPhone,
+        messageText: inboundText,
+        senderName: contactName,
+        channel: 'cloud_api',
+        conversationId: conversation.id,
+      });
+
+      if (botResult.shouldReply && botResult.replyText) {
+        flowConsumed = true;
+        const { engineSendText } = await import('@/lib/flows/meta-send');
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId: conversation.id,
+          contactId: contactRecord.id,
+          text: botResult.replyText,
+          aiGenerated: botResult.source === 'ai',
+        });
+      }
+    } catch (botErr) {
+      console.warn('[webhook] Cloud API chatbot processing error:', botErr);
+    }
+  }
+
+  // AI auto-reply fallback if Cloud API chatbot didn't consume
   if (!flowConsumed && inboundText.trim()) {
     await dispatchInboundToAiReply({
       accountId,

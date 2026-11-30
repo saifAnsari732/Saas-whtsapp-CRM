@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { processIncomingMessage } from '@/lib/chatbot/processor';
+import { ChatbotChannel } from '@/lib/chatbot/types';
 
 export async function POST(req: Request) {
   try {
@@ -10,11 +11,13 @@ export async function POST(req: Request) {
     }
 
     const accountId = accCtx.accountId || accCtx.user.uid;
-    const { message, contactName } = await req.json();
+    const { message, contactName, channel = 'coexistence' } = await req.json();
 
     if (!message || typeof message !== 'string') {
       return NextResponse.json({ error: 'Message text is required' }, { status: 400 });
     }
+
+    const resolvedChannel: ChatbotChannel = channel === 'cloud_api' ? 'cloud_api' : 'coexistence';
 
     const result = await processIncomingMessage({
       accountId,
@@ -22,10 +25,12 @@ export async function POST(req: Request) {
       senderJid: '919876543210@s.whatsapp.net',
       messageText: message,
       senderName: contactName || 'Customer',
+      channel: resolvedChannel,
     });
 
     return NextResponse.json({
       success: true,
+      channel: resolvedChannel,
       reply: result.replyText || 'No auto-reply matched your message.',
       source: result.source || 'none',
       ruleMatched: result.ruleMatched || null,

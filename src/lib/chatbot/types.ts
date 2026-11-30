@@ -1,3 +1,5 @@
+export type ChatbotChannel = 'coexistence' | 'cloud_api';
+
 export type BotMode = 'hybrid' | 'ai' | 'keyword';
 
 export type BotPersona = 'sales' | 'support' | 'lead_gen' | 'ecommerce' | 'custom';
@@ -30,16 +32,25 @@ export interface FollowUpSequence {
 
 export interface FollowUpQueueItem {
   id: string;
+  account_id?: string;
+  channel?: ChatbotChannel;
   contact_jid: string;
+  contact_phone?: string;
   contact_name: string;
+  conversation_id?: string;
   step_number: number;
   message_text: string;
   scheduled_at: string;
-  status: 'pending' | 'sent' | 'cancelled';
+  status: 'pending' | 'processing' | 'sent' | 'cancelled' | 'failed';
+  attempts?: number;
+  last_error?: string;
   last_incoming_at?: string;
+  created_at?: string;
+  sent_at?: string;
 }
 
 export interface ChatbotSettings {
+  channel?: ChatbotChannel;
   is_active: boolean;
   bot_mode: BotMode;
   persona: BotPersona;
