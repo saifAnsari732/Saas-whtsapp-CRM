@@ -188,47 +188,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ jid: str
       }
     }
 
-    // 4. Fallback to Supabase messages (merge missing)
-    if (msgMap.size === 0 && cleanPhone.length >= 7) {
-      try {
-        const { data: conv } = await supabase
-          .from('conversations')
-          .select('id')
-          .eq('account_id', effectiveAccountId)
-          .or(`contact_phone.eq.${cleanPhone},contact_phone.eq.${fullPhone}`)
-          .maybeSingle();
 
-        if (conv?.id) {
-          const { data: dbMessages } = await supabase
-            .from('messages')
-            .select('*')
-            .eq('conversation_id', conv.id)
-            .order('created_at', { ascending: true })
-            .limit(80);
-
-          if (dbMessages && dbMessages.length > 0) {
-            for (const m of dbMessages) {
-              if (!msgMap.has(m.id)) {
-                msgMap.set(m.id, {
-                  key: {
-                    id: m.id,
-                    fromMe: m.sender_type === 'agent',
-                    remoteJid: decodedJid,
-                  },
-                  message: {
-                    conversation: m.content_text || '',
-                  },
-                  messageTimestamp: m.created_at
-                    ? Math.floor(new Date(m.created_at).getTime() / 1000)
-                    : Math.floor(Date.now() / 1000),
-                  status: m.status === 'read' ? 'READ' : m.status === 'delivered' ? 'DELIVERY_ACK' : 'SERVER_ACK',
-                });
-              }
-            }
-          }
-        }
-      } catch {}
-    }
 
     const messages = Array.from(msgMap.values()).sort((a, b) => {
       const tsA = typeof a.messageTimestamp === 'number' ? a.messageTimestamp : (a.messageTimestamp?.low || 0);

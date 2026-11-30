@@ -67,7 +67,7 @@ export async function loadBroadcastAnalytics(db: SupabaseClient): Promise<Broadc
     }
   }
 
-  const recentBroadcasts = broadcasts.slice(0, 5).map(b => ({
+  const recentBroadcasts = broadcasts.slice(0, 5).map((b: any) => ({
     id: b.id,
     name: b.name,
     status: b.status,

@@ -42,7 +42,8 @@ import {
   Check,
   Copy,
   X,
-  Layers
+  Layers,
+  Lock as LockIcon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -577,8 +578,8 @@ export default function CoexistenceSetupPage() {
             });
             // Update chat list summary in real time
             if (payload.chatSummary) {
-              setRawChats((prev) => {
-                const updated = prev.map((c) => {
+              setChats((prev: BaileysChat[]) => {
+                const updated = prev.map((c: BaileysChat) => {
                   if (c.id === payload.jid || c.id === activeChatId) {
                     return {
                       ...c,
@@ -588,7 +589,7 @@ export default function CoexistenceSetupPage() {
                   }
                   return c;
                 });
-                return updated.sort((a, b) => (b.conversationTimestamp || 0) - (a.conversationTimestamp || 0));
+                return updated.sort((a: BaileysChat, b: BaileysChat) => (b.conversationTimestamp || 0) - (a.conversationTimestamp || 0));
               });
             }
           }
@@ -1454,7 +1455,7 @@ export default function CoexistenceSetupPage() {
 
                       <div className="flex flex-wrap items-center justify-center sm:justify-start gap-4 text-[11px] text-muted-foreground pt-1">
                         <span className="flex items-center gap-1.5 font-medium">
-                          <Lock className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
+                          <LockIcon className="h-3.5 w-3.5 text-blue-800 dark:text-blue-400" />
                           End-to-End Encrypted
                         </span>
                         <span className="flex items-center gap-1.5 font-medium">

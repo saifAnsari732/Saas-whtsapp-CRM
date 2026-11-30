@@ -479,7 +479,7 @@ export async function sendMessageToConversation(
     // -----------------------------------------------------
     if (messageType === 'template') {
       const isHello = templateName?.toLowerCase() === 'hello_world';
-      let resolvedMsgParams = isHello ? undefined : (templateMessageParams ?? undefined);
+      let resolvedMsgParams: any = isHello ? undefined : (templateMessageParams ?? undefined);
       let resolvedParams = isHello ? [] : (templateParams || []);
 
       // If template requires a media header and none was provided, supply default fallback

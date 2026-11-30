@@ -184,8 +184,8 @@ export async function setContactTags(
   if (readErr) {
     throw new ContactError('Failed to read contact tags', 500);
   }
-  const existing = new Set(
-    (current ?? []).map((r) => r.tag_id as string)
+  const existing = new Set<string>(
+    ((current as Array<{ tag_id?: string }> | null) ?? []).map((r) => String(r.tag_id || ''))
   );
 
   const toAdd = [...desired].filter((id) => !existing.has(id));

@@ -237,7 +237,7 @@ export function SettingsOverview({
       {/* Identity */}
       <Card className="flex-row items-center gap-4 px-5 py-5">
         <Avatar size="lg" className="size-14">
-          {profile?.avatar_url ? (
+          {profile?.avatar_url && !profile.avatar_url.includes('supabase.co') ? (
             <AvatarImage src={profile.avatar_url} alt={displayName} />
           ) : null}
           <AvatarFallback className="bg-primary/10 text-xl text-primary">

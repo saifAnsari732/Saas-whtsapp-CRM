@@ -204,7 +204,7 @@ export async function POST(request: Request) {
     });
 
     // Fire-and-forget: dispatch real-time outbound webhook event to client endpoints
-    void dispatchWebhookEvent(ctx.supabase, ctx.accountId, 'message.sent', {
+    void dispatchWebhookEvent(ctx.supabase, ctx.accountId, 'message.status_updated', {
       message_id: result.messageId,
       conversation_id: resolved.conversationId,
       contact_id: resolved.contactId,

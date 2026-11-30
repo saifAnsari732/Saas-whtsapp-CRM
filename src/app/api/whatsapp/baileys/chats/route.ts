@@ -254,40 +254,7 @@ export async function GET(request: Request) {
         }
       }
 
-      // 3. Fallback: Merge Supabase conversations if available
-      try {
-        const { data: dbConversations } = await supabase
-          .from("conversations")
-          .select(`
-            id,
-            contact_id,
-            unread_count,
-            last_message_at,
-            contacts ( phone, name )
-          `)
-          .eq("account_id", effectiveAccountId)
-          .order("last_message_at", { ascending: false })
-          .limit(100);
 
-        if (dbConversations && dbConversations.length > 0) {
-          for (const conv of dbConversations as any[]) {
-            const phone = conv.contacts?.phone;
-            const jid = phone ? toStandardJid(phone) : null;
-            if (jid && !existingIds.has(jid)) {
-              existingIds.add(jid);
-              chats.push({
-                id: jid,
-                name: conv.contacts?.name || phone,
-                unreadCount: conv.unread_count || 0,
-                conversationTimestamp: conv.last_message_at
-                  ? Math.floor(new Date(conv.last_message_at).getTime() / 1000)
-                  : Math.floor(Date.now() / 1000),
-                type: "direct",
-              });
-            }
-          }
-        }
-      } catch {}
 
       // Sort all chats by timestamp descending
       chats.sort((a, b) => (b.conversationTimestamp || 0) - (a.conversationTimestamp || 0));

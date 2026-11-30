@@ -66,7 +66,8 @@ export default function ProfilePage() {
 
   const activeEmail = profile?.email || user?.email || '';
   const activeName = profile?.full_name || user?.displayName || (activeEmail ? activeEmail.split('@')[0] : 'User');
-  const activeAvatar = profile?.avatar_url || user?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${activeEmail}`;
+  const rawAvatar = profile?.avatar_url || user?.photoURL;
+  const activeAvatar = rawAvatar && !rawAvatar.includes('supabase.co') ? rawAvatar : `https://api.dicebear.com/7.x/avataaars/svg?seed=${activeEmail}`;
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-12">

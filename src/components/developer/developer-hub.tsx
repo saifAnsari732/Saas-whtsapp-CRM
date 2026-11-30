@@ -36,6 +36,7 @@ import {
   Zap,
 } from 'lucide-react';
 
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -339,7 +340,8 @@ export function DeveloperHub() {
     return Array.from(new Set(matches.map((m) => m.replace(/[{}]/g, '').trim())));
   }, [activeTemplate, isHelloWorld]);
 
-  const handleSelectTemplate = (name: string) => {
+  const handleSelectTemplate = (name: string | null) => {
+    if (!name) return;
     setPlayTemplateName(name);
     const found = templates.find((t) => t.name.toLowerCase() === name.toLowerCase())
       || DEFAULT_SYSTEM_TEMPLATES.find((t) => t.name.toLowerCase() === name.toLowerCase());

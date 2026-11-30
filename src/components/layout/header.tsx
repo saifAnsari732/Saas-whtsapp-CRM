@@ -53,7 +53,8 @@ export function Header({ onOpenSidebar }: HeaderProps) {
 
   const activeEmail = profile?.email || user?.email || "";
   const activeName = profile?.full_name || user?.displayName || (activeEmail ? activeEmail.split('@')[0] : t("defaultUser"));
-  const activeAvatar = profile?.avatar_url || user?.photoURL || null;
+  const rawAvatar = profile?.avatar_url || user?.photoURL || null;
+  const activeAvatar = rawAvatar && !rawAvatar.includes('supabase.co') ? rawAvatar : null;
   const initial = activeName.charAt(0).toUpperCase();
 
   return (

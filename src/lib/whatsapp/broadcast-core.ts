@@ -247,7 +247,7 @@ export async function createBroadcast(
   // Pair each inserted recipient row back to its phone/params by
   // contact_id — unambiguous now that duplicates are collapsed.
   const byContact = new Map(deduped.map((r) => [r.contactId, r]));
-  const planned: PlannedRecipient[] = recipientRows.map((row) => {
+  const planned: PlannedRecipient[] = recipientRows.map((row: any) => {
     const r = byContact.get(row.contact_id as string)!;
     return { recipientRowId: row.id as string, phone: r.phone, params: r.params };
   });

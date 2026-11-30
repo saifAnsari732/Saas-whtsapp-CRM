@@ -17,7 +17,7 @@ import {
   signOut as firebaseSignOut,
   type User as FirebaseUser,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { DEFAULT_CURRENCY } from "@/lib/currency";
 import {
   canEditSettings as canEditSettingsFor,
@@ -153,11 +153,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const email = data.email || currentUser?.email || "";
         const isSuperAdminEmail = Boolean(email && adminEmails.includes(email.toLowerCase()));
 
+        const rawAvatar = data.avatar_url || data.avatarUrl || currentUser?.photoURL || null;
+        const cleanAvatar = rawAvatar && !rawAvatar.includes('supabase.co') ? rawAvatar : null;
+        if (data.avatar_url?.includes('supabase.co') || data.avatarUrl?.includes('supabase.co')) {
+          updateDoc(userDocRef, { avatar_url: null, avatarUrl: null }).catch(() => {});
+        }
+
         const newProfile: Profile = {
           id: userSnap.id,
           full_name: data.full_name || data.fullName || currentUser?.displayName || null,
           email,
-          avatar_url: data.avatar_url || data.avatarUrl || currentUser?.photoURL || null,
+          avatar_url: cleanAvatar,
           role: data.role || (isSuperAdminEmail ? "admin" : "user"),
           beta_features: data.beta_features || [],
           account_id: accId || null,
@@ -171,12 +177,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         const fallbackEmail = currentUser?.email || "";
         const isSuperAdminEmail = Boolean(fallbackEmail && adminEmails.includes(fallbackEmail.toLowerCase()));
+        const rawFallbackAvatar = currentUser?.photoURL || null;
+        const cleanFallbackAvatar = rawFallbackAvatar && !rawFallbackAvatar.includes('supabase.co') ? rawFallbackAvatar : null;
 
         const fallbackProfile: Profile = {
           id: userId,
           full_name: currentUser?.displayName || (fallbackEmail ? fallbackEmail.split('@')[0] : "User"),
           email: fallbackEmail,
-          avatar_url: currentUser?.photoURL || null,
+          avatar_url: cleanFallbackAvatar,
           role: isSuperAdminEmail ? "admin" : "user",
           beta_features: [],
           account_id: userId,

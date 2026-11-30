@@ -61,8 +61,8 @@ export function ProfileForm() {
     };
   }, [previewUrl]);
 
-  const currentAvatar =
-    previewUrl ?? (!removeAvatar ? (profile?.avatar_url ?? user?.photoURL ?? null) : null);
+  const rawAvatar = previewUrl ?? (!removeAvatar ? (profile?.avatar_url ?? user?.photoURL ?? null) : null);
+  const currentAvatar = rawAvatar && !rawAvatar.includes('supabase.co') ? rawAvatar : null;
 
   const initial = (fullName || profile?.full_name || profile?.email || user?.displayName || user?.email || 'U')
     .charAt(0)

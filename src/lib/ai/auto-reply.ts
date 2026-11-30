@@ -89,7 +89,7 @@ export async function dispatchInboundToAiReply(
       .limit(10)
 
     const activeTemplate = recentOutbound?.find(
-      (m) => m.content_type === 'template' && m.template_name,
+      (m: any) => m.content_type === 'template' && m.template_name,
     )
 
     // Template Assignment Scope Gate: If configured to only auto-reply to assigned templates,
