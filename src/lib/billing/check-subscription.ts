@@ -1,33 +1,18 @@
 import { getAdminDb } from "@/lib/firebase/admin";
-
-const PAID_PLANS = [
-  "starter",
-  "coexistence",
-  "essential",
-  "growth",
-  "allinone",
-  "all-in-one",
-  "enterprise",
-];
+import { evaluateSubscriptionLifecycle } from "@/lib/billing/pricing-engine";
 
 export interface SubscriptionCheckResult {
   isActive: boolean;
   status: "active" | "trial" | "expired" | "blocked";
   isSuperAdmin: boolean;
-}
-
-function parseDateSafe(val: any): Date | null {
-  if (!val) return null;
-  if (typeof val.toDate === "function") return val.toDate();
-  if (typeof val._seconds === "number") return new Date(val._seconds * 1000);
-  const d = new Date(val);
-  return isNaN(d.getTime()) ? null : d;
+  daysRemaining?: number;
+  expiresAt?: string | null;
 }
 
 /**
  * Server-side subscription & trial verification (fail-closed).
- * Used by (dashboard)/layout.tsx and API routes to block expired/blocked accounts
- * before any dashboard UI or operational API executes.
+ * Uses canonical date-enforced lifecycle engine so plans activate and expire
+ * strictly by timestamp and auto-sync expired status to Firestore.
  */
 export async function verifyAccountSubscription(
   accountId: string,
@@ -57,57 +42,39 @@ export async function verifyAccountSubscription(
     );
 
     if (isSuperAdmin) {
-      return { isActive: true, status: "active", isSuperAdmin: true };
+      return { isActive: true, status: "active", isSuperAdmin: true, daysRemaining: 365, expiresAt: null };
     }
 
     // 2. Fetch account document
     const accountDoc = await db.collection("accounts").doc(accountId).get();
     if (!accountDoc.exists) {
-      return { isActive: false, status: "expired", isSuperAdmin: false };
+      return { isActive: false, status: "expired", isSuperAdmin: false, daysRemaining: 0, expiresAt: null };
     }
 
     const account = accountDoc.data() || {};
-    const now = new Date();
-    const subscriptionStatus =
-      account.subscription_status || account.subscriptionStatus || "trial";
+    const lifecycle = evaluateSubscriptionLifecycle(account);
 
-    if (subscriptionStatus === "blocked") {
-      return { isActive: false, status: "blocked", isSuperAdmin: false };
+    // Auto-sync expired status back to Firestore asynchronously if date has passed
+    if (lifecycle.needsDbExpirySync) {
+      db.collection("accounts")
+        .doc(accountId)
+        .update({
+          subscriptionStatus: "expired",
+          subscription_status: "expired",
+        })
+        .catch(() => {});
     }
 
-    const planName = account.subscription_plan || account.subscriptionPlan || "";
-    const hasPaidPlan =
-      Boolean(planName) && PAID_PLANS.includes(String(planName).toLowerCase());
-
-    if (subscriptionStatus === "active" && hasPaidPlan) {
-      const expiresAt = parseDateSafe(
-        account.subscription_expires_at || account.subscriptionExpiresAt
-      );
-      if (!expiresAt || expiresAt > now) {
-        return { isActive: true, status: "active", isSuperAdmin: false };
-      }
-      return { isActive: false, status: "expired", isSuperAdmin: false };
-    }
-
-    if (subscriptionStatus === "expired") {
-      return { isActive: false, status: "expired", isSuperAdmin: false };
-    }
-
-    // 3. Evaluate 5-day trial
-    let trialEndsAt = parseDateSafe(account.trial_ends_at || account.trialEndsAt);
-    if (!trialEndsAt) {
-      const createdAt = parseDateSafe(account.createdAt || account.created_at) || now;
-      trialEndsAt = new Date(createdAt.getTime() + 5 * 24 * 60 * 60 * 1000);
-    }
-
-    if (trialEndsAt > now) {
-      return { isActive: true, status: "trial", isSuperAdmin: false };
-    }
-
-    return { isActive: false, status: "expired", isSuperAdmin: false };
+    return {
+      isActive: lifecycle.isActive,
+      status: lifecycle.status,
+      isSuperAdmin: false,
+      daysRemaining: lifecycle.daysRemaining,
+      expiresAt: lifecycle.expiresAt,
+    };
   } catch (err) {
     console.error("[verifyAccountSubscription] Verification error:", err);
     // Fail-closed: never allow access if verification fails
-    return { isActive: false, status: "expired", isSuperAdmin: false };
+    return { isActive: false, status: "expired", isSuperAdmin: false, daysRemaining: 0, expiresAt: null };
   }
 }

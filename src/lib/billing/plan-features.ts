@@ -297,6 +297,7 @@ export function getPlanConfig(planId: string | null | undefined, isTrial: boolea
   if (isTrial) return PLAN_CONFIGS.trial;
   if (!planId) return PLAN_CONFIGS.trial;
   const normalized = planId.toLowerCase().replace(/[-_]/g, '');
+  if (normalized === 'coexistence') return PLAN_CONFIGS.coexistence;
   if (normalized === 'allinone') return PLAN_CONFIGS.allinone;
   if (normalized === 'growth') return PLAN_CONFIGS.growth;
   if (normalized === 'essential' || normalized === 'starter') return PLAN_CONFIGS.essential;

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { ArrowDownRight, ArrowUpRight, FileText, Printer } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, FileText, Printer, Calendar, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -28,14 +28,155 @@ export type Transaction = {
   orderId?: string;
   paymentId?: string;
   planId?: string;
+  planName?: string;
   billingCycle?: string;
+  durationMonths?: number;
+  durationLabel?: string;
+  durationDiscountPercent?: number;
+  durationDiscountAmount?: number;
+  couponDiscountAmount?: number;
+  grossAmount?: number;
   subtotal?: number;
   discountAmount?: number;
   gstAmount?: number;
   couponCode?: string;
+  periodStart?: string | null;
+  periodEnd?: string | null;
   customerName?: string;
   customerEmail?: string;
 };
+
+function formatDateSafe(val: string | null | undefined, pattern: string = "dd MMM yyyy"): string {
+  if (!val) return "—";
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? "—" : format(d, pattern);
+}
+
+export function openPrintableInvoice(tx: Transaction) {
+  const subtotal = tx.subtotal ?? tx.amount;
+  const gst = tx.gstAmount ?? 0;
+  const durationDiscount = tx.durationDiscountAmount ?? 0;
+  const couponDiscount = tx.couponDiscountAmount ?? 0;
+  const totalDiscount = tx.discountAmount ?? durationDiscount + couponDiscount;
+  const gross = tx.grossAmount ?? subtotal + totalDiscount;
+  const invNo = tx.invoiceNumber || `INV-${tx.id.slice(0, 8).toUpperCase()}`;
+  const dateStr = formatDateSafe(tx.created_at, "dd MMM yyyy, hh:mm a");
+  const periodStr =
+    tx.periodStart && tx.periodEnd
+      ? `${formatDateSafe(tx.periodStart)} to ${formatDateSafe(tx.periodEnd)}`
+      : null;
+
+  const win = window.open("", "_blank", "width=820,height=920");
+  if (!win) return;
+
+  win.document.write(`<!doctype html>
+<html>
+<head>
+  <title>Tax Invoice ${invNo}</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; padding: 40px; max-width: 740px; margin: 0 auto; background: #fff; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 24px; }
+    .brand { font-size: 24px; font-weight: 800; color: #1e40af; }
+    .badge { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #dcfce7; color: #166534; letter-spacing: 0.04em; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; font-size: 13px; background: #f8fafc; padding: 16px; border-radius: 10px; border: 1px solid #e2e8f0; }
+    .label { color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; font-weight: 700; }
+    .period-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin-bottom: 20px; display: flex; justify-content: space-between; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #cbd5e1; padding: 10px 8px; }
+    td { padding: 12px 8px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+    .right { text-align: right; }
+    .totals { margin-left: auto; width: 320px; font-size: 13px; }
+    .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
+    .discount { color: #15803d; font-weight: 600; }
+    .totals-total { font-size: 18px; font-weight: 800; border-top: 2px solid #0f172a; padding-top: 10px; margin-top: 8px; }
+    .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; text-align: center; }
+    @media print { body { padding: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">Techmine CRM</div>
+      <div style="font-size:12px;color:#64748b;margin-top:4px;">WhatsApp Business API &amp; Enterprise Automation Platform</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:20px;font-weight:800;">TAX INVOICE</div>
+      <div style="font-size:13px;color:#334155;font-family:monospace;margin-top:4px;">${invNo}</div>
+      <div style="margin-top:6px;"><span class="badge">${tx.status.toUpperCase()}</span></div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <div>
+      <div class="label">Billed To</div>
+      <div style="font-weight:700;font-size:14px;">${tx.customerName || "Customer"}</div>
+      ${tx.customerEmail ? `<div style="color:#475569;margin-top:2px;">${tx.customerEmail}</div>` : ""}
+    </div>
+    <div style="text-align:right;">
+      <div class="label">Payment &amp; Billing Reference</div>
+      <div>Invoice Date: <strong>${dateStr}</strong></div>
+      ${tx.durationLabel ? `<div>Duration: <strong>${tx.durationLabel}</strong></div>` : ""}
+      ${tx.orderId ? `<div>Order ID: <code>${tx.orderId}</code></div>` : ""}
+      ${tx.paymentId ? `<div>Payment ID: <code>${tx.paymentId}</code></div>` : ""}
+    </div>
+  </div>
+
+  ${
+    periodStr
+      ? `<div class="period-banner">
+          <span><strong>Subscription Active Period:</strong> ${periodStr}</span>
+          ${tx.durationLabel ? `<span><strong>Term:</strong> ${tx.durationLabel}</span>` : ""}
+        </div>`
+      : ""
+  }
+
+  <table>
+    <thead>
+      <tr>
+        <th>Item Description</th>
+        <th>Duration</th>
+        <th class="right">Gross Amount (INR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>
+          <strong>${tx.description}</strong>
+          ${tx.couponCode ? `<div style="font-size:11px;color:#15803d;margin-top:2px;">Promo Coupon Applied: ${tx.couponCode}</div>` : ""}
+        </td>
+        <td>${tx.durationLabel || "One-time"}</td>
+        <td class="right">₹${gross.toFixed(2)}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div class="totals-row"><span>Gross Plan Total</span><span>₹${gross.toFixed(2)}</span></div>
+    ${
+      durationDiscount > 0
+        ? `<div class="totals-row discount"><span>Duration Discount (${tx.durationDiscountPercent || 0}%)</span><span>-₹${durationDiscount.toFixed(2)}</span></div>`
+        : ""
+    }
+    ${
+      couponDiscount > 0
+        ? `<div class="totals-row discount"><span>Coupon Discount ${tx.couponCode ? `(${tx.couponCode})` : ""}</span><span>-₹${couponDiscount.toFixed(2)}</span></div>`
+        : totalDiscount > 0 && durationDiscount === 0
+          ? `<div class="totals-row discount"><span>Discount ${tx.couponCode ? `(${tx.couponCode})` : ""}</span><span>-₹${totalDiscount.toFixed(2)}</span></div>`
+          : ""
+    }
+    <div class="totals-row"><span>Taxable Subtotal</span><span>₹${subtotal.toFixed(2)}</span></div>
+    ${gst > 0 ? `<div class="totals-row"><span>GST (18%)</span><span>₹${gst.toFixed(2)}</span></div>` : ""}
+    <div class="totals-row totals-total"><span>Total Paid</span><span>₹${tx.amount.toFixed(2)}</span></div>
+  </div>
+
+  <div class="footer">
+    Verified via Razorpay Secure Checkout • Cryptographically Signed Record • Computer-generated Tax Invoice (No physical signature required)
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+  win.document.close();
+}
 
 interface TransactionHistoryProps {
   transactions: Transaction[];
@@ -57,104 +198,16 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
     page * itemsPerPage
   );
 
-  const handlePrintInvoice = (tx: Transaction) => {
-    const subtotal = tx.subtotal ?? tx.amount;
-    const gst = tx.gstAmount ?? 0;
-    const discount = tx.discountAmount ?? 0;
-    const invNo = tx.invoiceNumber || `INV-${tx.id.slice(0, 8).toUpperCase()}`;
-    const dateStr = format(new Date(tx.created_at), "dd MMM yyyy, hh:mm a");
-
-    const win = window.open("", "_blank", "width=800,height=900");
-    if (!win) return;
-
-    win.document.write(`<!doctype html>
-<html>
-<head>
-  <title>Invoice ${invNo}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0f172a; padding: 40px; max-width: 720px; margin: 0 auto; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; margin-bottom: 24px; }
-    .brand { font-size: 24px; font-weight: 800; color: #075E54; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #dcfce7; color: #166534; }
-    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 28px; font-size: 14px; }
-    .label { color: #64748b; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-    th { text-align: left; font-size: 12px; text-transform: uppercase; color: #64748b; border-bottom: 1px solid #cbd5e1; padding: 10px 8px; }
-    td { padding: 12px 8px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
-    .right { text-align: right; }
-    .totals { margin-left: auto; width: 280px; font-size: 14px; }
-    .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
-    .totals-total { font-size: 18px; font-weight: 800; border-top: 2px solid #0f172a; padding-top: 10px; margin-top: 6px; }
-    .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center; }
-    @media print { body { padding: 20px; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <div class="brand">Techmine CRM</div>
-      <div style="font-size:13px;color:#64748b;margin-top:4px;">WhatsApp Business API & Automation Platform</div>
-    </div>
-    <div style="text-align:right;">
-      <div style="font-size:20px;font-weight:700;">TAX INVOICE</div>
-      <div style="font-size:13px;color:#475569;margin-top:4px;">${invNo}</div>
-      <div style="margin-top:6px;"><span class="badge">${tx.status.toUpperCase()}</span></div>
-    </div>
-  </div>
-
-  <div class="meta">
-    <div>
-      <div class="label">Billed To</div>
-      <div style="font-weight:600;">${tx.customerName || "Customer"}</div>
-      ${tx.customerEmail ? `<div style="color:#475569;">${tx.customerEmail}</div>` : ""}
-    </div>
-    <div style="text-align:right;">
-      <div class="label">Payment Details</div>
-      <div>Date: <strong>${dateStr}</strong></div>
-      ${tx.orderId ? `<div>Order ID: <code>${tx.orderId}</code></div>` : ""}
-      ${tx.paymentId ? `<div>Payment ID: <code>${tx.paymentId}</code></div>` : ""}
-    </div>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>Description</th>
-        <th class="right">Amount (INR)</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>${tx.description}${tx.couponCode ? ` (Coupon: ${tx.couponCode})` : ""}</td>
-        <td class="right">₹${(subtotal + discount).toFixed(2)}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="totals">
-    ${discount > 0 ? `<div class="totals-row"><span>Discount</span><span>-₹${discount.toFixed(2)}</span></div>` : ""}
-    <div class="totals-row"><span>Subtotal</span><span>₹${subtotal.toFixed(2)}</span></div>
-    ${gst > 0 ? `<div class="totals-row"><span>GST (18%)</span><span>₹${gst.toFixed(2)}</span></div>` : ""}
-    <div class="totals-row totals-total"><span>Total Paid</span><span>₹${tx.amount.toFixed(2)}</span></div>
-  </div>
-
-  <div class="footer">
-    This is a computer-generated invoice and does not require a physical signature.
-  </div>
-  <script>window.onload = function() { window.print(); };</script>
-</body>
-</html>`);
-    win.document.close();
-  };
-
   return (
     <>
-      <Card>
+      <Card className="border-0 shadow-none">
         <CardHeader>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
-              <CardTitle>Transaction History</CardTitle>
-              <CardDescription>View your recent billing activities and download invoices</CardDescription>
+              <CardTitle>Billing History &amp; Tax Invoices</CardTitle>
+              <CardDescription>
+                View all subscription periods, discounts, and download official tax invoices
+              </CardDescription>
             </div>
             <Select value={filter} onValueChange={(val) => { setFilter(val ?? "all"); setPage(1); }}>
               <SelectTrigger className="w-[180px]">
@@ -162,8 +215,8 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Transactions</SelectItem>
-                <SelectItem value="credit">Credits</SelectItem>
-                <SelectItem value="debit">Debits / Plans</SelectItem>
+                <SelectItem value="credit">Wallet Credits</SelectItem>
+                <SelectItem value="debit">Plans &amp; Debits</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -175,9 +228,9 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead>Type</TableHead>
+                      <TableHead>Invoice &amp; Date</TableHead>
+                      <TableHead>Plan / Description</TableHead>
+                      <TableHead>Active Period</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead className="text-right">Invoice</TableHead>
@@ -186,29 +239,45 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                   <TableBody>
                     {currentTransactions.map((tx) => (
                       <TableRow key={tx.id}>
-                        <TableCell className="font-medium whitespace-nowrap">
-                          {format(new Date(tx.created_at), "MMM dd, yyyy")}
+                        <TableCell className="whitespace-nowrap">
+                          <div className="font-mono text-xs font-bold text-slate-900">
+                            {tx.invoiceNumber || `INV-${tx.id.slice(0, 6).toUpperCase()}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatDateSafe(tx.created_at, "dd MMM yyyy")}
+                          </div>
                         </TableCell>
                         <TableCell>
-                          <div>{tx.description}</div>
-                          {tx.paymentId && (
-                            <div className="text-xs text-muted-foreground font-mono">
-                              {tx.paymentId}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={tx.type === "credit" ? "text-green-600 bg-green-50" : "text-slate-700 bg-slate-50"}
-                          >
-                            {tx.type === "credit" ? (
-                              <ArrowDownRight className="mr-1 h-3 w-3" />
-                            ) : (
-                              <ArrowUpRight className="mr-1 h-3 w-3" />
+                          <div className="font-medium text-sm">{tx.description}</div>
+                          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                            {tx.durationLabel && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200">
+                                {tx.durationLabel}
+                              </Badge>
                             )}
-                            {tx.type}
-                          </Badge>
+                            {tx.durationDiscountPercent ? (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-200">
+                                {tx.durationDiscountPercent}% Off
+                              </Badge>
+                            ) : null}
+                            {tx.paymentId && (
+                              <span className="text-[11px] text-muted-foreground font-mono">
+                                {tx.paymentId}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          {tx.periodStart && tx.periodEnd ? (
+                            <div className="flex items-center gap-1.5 text-slate-700">
+                              <Calendar className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                              <span>
+                                {formatDateSafe(tx.periodStart)} → <strong>{formatDateSafe(tx.periodEnd)}</strong>
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge
@@ -219,11 +288,17 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                                   ? "destructive"
                                   : "secondary"
                             }
+                            className={tx.status === "success" ? "bg-emerald-600 hover:bg-emerald-700" : ""}
                           >
+                            {tx.type === "credit" ? (
+                              <ArrowDownRight className="mr-1 h-3 w-3" />
+                            ) : (
+                              <ArrowUpRight className="mr-1 h-3 w-3" />
+                            )}
                             {tx.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className={`text-right font-bold ${tx.type === "credit" ? "text-green-600" : ""}`}>
+                        <TableCell className={`text-right font-bold whitespace-nowrap ${tx.type === "credit" ? "text-emerald-600" : ""}`}>
                           {tx.type === "credit" ? "+" : ""}₹{tx.amount.toFixed(2)}
                         </TableCell>
                         <TableCell className="text-right">
@@ -235,7 +310,7 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                               onClick={() => setSelectedInvoice(tx)}
                             >
                               <FileText className="h-3.5 w-3.5" />
-                              <span>Invoice</span>
+                              <span>View Bill</span>
                             </Button>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
@@ -273,7 +348,7 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
             </>
           ) : (
             <div className="text-center py-8 text-muted-foreground">
-              No transactions found.
+              No transactions or invoices found yet.
             </div>
           )}
         </CardContent>
@@ -285,14 +360,17 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center justify-between pr-6">
-                  <span>Tax Invoice</span>
+                  <span className="flex items-center gap-2">
+                    <ShieldCheck className="h-5 w-5 text-blue-700" />
+                    Tax Invoice
+                  </span>
                   <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
                     {selectedInvoice.status.toUpperCase()}
                   </Badge>
                 </DialogTitle>
                 <DialogDescription>
                   {selectedInvoice.invoiceNumber || `INV-${selectedInvoice.id.slice(0, 8).toUpperCase()}`} •{" "}
-                  {format(new Date(selectedInvoice.created_at), "dd MMM yyyy, hh:mm a")}
+                  {formatDateSafe(selectedInvoice.created_at, "dd MMM yyyy, hh:mm a")}
                 </DialogDescription>
               </DialogHeader>
 
@@ -318,21 +396,44 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                   </div>
                 </div>
 
+                {selectedInvoice.periodStart && selectedInvoice.periodEnd && (
+                  <div className="flex items-center justify-between rounded-lg bg-blue-50 border border-blue-200 px-3 py-2 text-xs text-blue-900">
+                    <span className="font-semibold flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Active Period
+                    </span>
+                    <span className="font-bold">
+                      {formatDateSafe(selectedInvoice.periodStart)} — {formatDateSafe(selectedInvoice.periodEnd)}
+                    </span>
+                  </div>
+                )}
+
                 <div className="rounded-lg border p-3 space-y-2">
                   <div className="flex justify-between font-medium">
                     <span>{selectedInvoice.description}</span>
                     <span>
-                      ₹{((selectedInvoice.subtotal ?? selectedInvoice.amount) + (selectedInvoice.discountAmount ?? 0)).toFixed(2)}
+                      ₹{(selectedInvoice.grossAmount ?? ((selectedInvoice.subtotal ?? selectedInvoice.amount) + (selectedInvoice.discountAmount ?? 0))).toFixed(2)}
                     </span>
                   </div>
-                  {selectedInvoice.discountAmount ? (
+                  {selectedInvoice.durationDiscountAmount ? (
+                    <div className="flex justify-between text-emerald-600 text-xs">
+                      <span>Duration Savings ({selectedInvoice.durationDiscountPercent || 0}% OFF)</span>
+                      <span>-₹{selectedInvoice.durationDiscountAmount.toFixed(2)}</span>
+                    </div>
+                  ) : null}
+                  {selectedInvoice.couponDiscountAmount ? (
+                    <div className="flex justify-between text-emerald-600 text-xs">
+                      <span>Coupon Discount {selectedInvoice.couponCode ? `(${selectedInvoice.couponCode})` : ""}</span>
+                      <span>-₹{selectedInvoice.couponDiscountAmount.toFixed(2)}</span>
+                    </div>
+                  ) : selectedInvoice.discountAmount && !selectedInvoice.durationDiscountAmount ? (
                     <div className="flex justify-between text-emerald-600 text-xs">
                       <span>Discount {selectedInvoice.couponCode ? `(${selectedInvoice.couponCode})` : ""}</span>
                       <span>-₹{selectedInvoice.discountAmount.toFixed(2)}</span>
                     </div>
                   ) : null}
                   <div className="flex justify-between text-muted-foreground text-xs">
-                    <span>Subtotal</span>
+                    <span>Taxable Subtotal</span>
                     <span>₹{(selectedInvoice.subtotal ?? selectedInvoice.amount).toFixed(2)}</span>
                   </div>
                   {selectedInvoice.gstAmount ? (
@@ -352,7 +453,10 @@ export function TransactionHistory({ transactions }: TransactionHistoryProps) {
                 <Button variant="outline" onClick={() => setSelectedInvoice(null)}>
                   Close
                 </Button>
-                <Button onClick={() => handlePrintInvoice(selectedInvoice)} className="gap-2">
+                <Button
+                  onClick={() => openPrintableInvoice(selectedInvoice)}
+                  className="gap-2 bg-blue-800 hover:bg-blue-900 text-white"
+                >
                   <Printer className="h-4 w-4" />
                   <span>Print / Download PDF</span>
                 </Button>

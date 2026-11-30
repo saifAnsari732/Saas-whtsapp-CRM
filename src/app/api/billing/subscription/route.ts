@@ -2,28 +2,27 @@ import { NextResponse } from 'next/server';
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account';
 import { getAdminDb } from '@/lib/firebase/admin';
 import { getPlanConfig } from '@/lib/billing/plan-features';
+import { evaluateSubscriptionLifecycle } from '@/lib/billing/pricing-engine';
 
-const PAID_PLANS = ['starter', 'essential', 'growth', 'allinone', 'all-in-one', 'enterprise'];
-
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const ctx = await getCurrentAccount();
+    const ctx = await getCurrentAccount(request);
     const db = getAdminDb();
 
     const ADMIN_EMAILS = [
       'ansarisaifuddin732@gmail.com',
       'kisandeveloper2@gmail.com',
-      ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()) : []),
-      ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()) : [])
+      ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
+      ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
     ];
 
-    const userDoc = await db.collection("users").doc(ctx.userId).get();
+    const userDoc = await db.collection('users').doc(ctx.userId).get();
     const userData = userDoc.data();
 
     const isSuperAdmin = Boolean(
       userData?.role === 'admin' ||
-      userData?.role === 'superadmin' ||
-      (userData?.email && ADMIN_EMAILS.includes(userData.email.toLowerCase()))
+        userData?.role === 'superadmin' ||
+        (userData?.email && ADMIN_EMAILS.includes(String(userData.email).toLowerCase()))
     );
 
     const isOwner = ctx.role === 'owner';
@@ -33,11 +32,15 @@ export async function GET() {
       const adminPlanConfig = getPlanConfig('enterprise', false);
       return NextResponse.json({
         status: 'active',
+        clientCategory: 'active',
         plan: 'enterprise',
         planConfig: adminPlanConfig,
-        trialEndsAt: null,
+        durationMonths: 12,
+        subscriptionStartedAt: null,
         subscriptionExpiresAt: null,
+        trialEndsAt: null,
         daysRemaining: 365,
+        isExpiringSoon: false,
         isActive: true,
         isOwner,
         isSuperAdmin: true,
@@ -45,12 +48,11 @@ export async function GET() {
         trialUsage: { messagesSent: 0, contactsCreated: 0, broadcastsSent: 0, templatesUsed: 0 },
         currentPlanLimits: { messages: -1, contacts: -1, users: -1 },
         planFeatures: adminPlanConfig.features,
-        blockedFeatures: []
+        blockedFeatures: [],
       });
     }
 
-    // Get account subscription info from Firestore
-    const accountDoc = await db.collection("accounts").doc(ctx.accountId).get();
+    const accountDoc = await db.collection('accounts').doc(ctx.accountId).get();
     if (!accountDoc.exists) {
       return NextResponse.json({ error: 'Account not found' }, { status: 404 });
     }
@@ -58,12 +60,9 @@ export async function GET() {
     const account = accountDoc.data() || {};
     account.id = accountDoc.id;
 
-    // Fetch live usage metrics for trial / account report safely
-    let messagesSent = 0;
+    // Fetch live usage metrics safely
     let contactsCreated = 0;
     let broadcastsSent = 0;
-    let templatesUsed = 0;
-
     try {
       const [contactsSnap, broadcastsSnap] = await Promise.all([
         db.collection('accounts').doc(ctx.accountId).collection('contacts').count().get().catch(() => null),
@@ -74,84 +73,44 @@ export async function GET() {
     } catch {}
 
     const trialUsage = {
-      messagesSent,
+      messagesSent: 0,
       contactsCreated,
       broadcastsSent,
-      templatesUsed,
+      templatesUsed: 0,
     };
 
-    const parseDate = (val: any): Date | null => {
-      if (!val) return null;
-      if (typeof val.toDate === 'function') return val.toDate();
-      if (typeof val._seconds === 'number') return new Date(val._seconds * 1000);
-      const d = new Date(val);
-      return isNaN(d.getTime()) ? null : d;
-    };
+    // Real-time date-enforced lifecycle evaluation
+    const lifecycle = evaluateSubscriptionLifecycle(account);
 
-    const now = new Date();
-    let isActive = false;
-    let daysRemaining = 0;
-    let trialEndsAtDate: Date | null = parseDate(account.trial_ends_at || account.trialEndsAt);
-    const hasPaidPlan = Boolean(account.subscription_plan || account.subscriptionPlan) && PAID_PLANS.includes((account.subscription_plan || account.subscriptionPlan).toLowerCase());
-
-    const subscriptionStatus = account.subscription_status || account.subscriptionStatus || 'trial';
-
-    if (subscriptionStatus === 'blocked') {
-      isActive = false;
-      daysRemaining = 0;
-    } else if (subscriptionStatus === 'active' && hasPaidPlan) {
-      const expiresAt = parseDate(account.subscription_expires_at || account.subscriptionExpiresAt);
-      if (expiresAt) {
-        if (expiresAt > now) {
-          isActive = true;
-          daysRemaining = Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-        } else {
-          isActive = false;
-          daysRemaining = 0;
-          await db.collection('accounts').doc(account.id).update({ subscriptionStatus: 'expired', subscription_status: 'expired' });
-        }
-      } else {
-        isActive = true;
-        daysRemaining = 30;
-      }
-    } else {
-      // Evaluate 5-day free trial
-      if (!trialEndsAtDate) {
-        const createdAt = account.createdAt || account.created_at ? new Date(account.createdAt || account.created_at) : now;
-        trialEndsAtDate = new Date(createdAt.getTime() + 5 * 24 * 60 * 60 * 1000);
-        const newStatus = trialEndsAtDate > now ? 'trial' : 'expired';
-        await db.collection('accounts').doc(account.id).update({
-          trialEndsAt: trialEndsAtDate.toISOString(),
-          trial_ends_at: trialEndsAtDate.toISOString(),
-          subscriptionStatus: newStatus,
-          subscription_status: newStatus
-        });
-      }
-
-      if (subscriptionStatus === 'expired') {
-        isActive = false;
-        daysRemaining = 0;
-      } else if (trialEndsAtDate && trialEndsAtDate > now) {
-        isActive = true;
-        daysRemaining = Math.max(0, Math.ceil((trialEndsAtDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-      } else {
-        isActive = false;
-        daysRemaining = 0;
-        if (subscriptionStatus !== 'expired') {
-          await db.collection('accounts').doc(account.id).update({ subscriptionStatus: 'expired', subscription_status: 'expired' });
-        }
-      }
+    // Auto-persist expired status to Firestore when start/expiry date has elapsed
+    if (lifecycle.needsDbExpirySync) {
+      await db
+        .collection('accounts')
+        .doc(account.id)
+        .update({
+          subscriptionStatus: 'expired',
+          subscription_status: 'expired',
+        })
+        .catch(() => {});
     }
 
-    const effectiveStatus = isActive
-      ? (subscriptionStatus === 'active' && hasPaidPlan ? 'active' : 'trial')
-      : 'expired';
+    // Ensure trialEndsAt is persisted for new accounts
+    if (!account.trialEndsAt && !account.trial_ends_at && lifecycle.trialEndsAt) {
+      await db
+        .collection('accounts')
+        .doc(account.id)
+        .update({
+          trialEndsAt: lifecycle.trialEndsAt,
+          trial_ends_at: lifecycle.trialEndsAt,
+        })
+        .catch(() => {});
+    }
 
-    const isTrial = effectiveStatus === 'trial';
-    const planConfig = getPlanConfig(hasPaidPlan ? (account.subscription_plan || account.subscriptionPlan) : null, isTrial);
+    const isTrial = lifecycle.status === 'trial';
+    const planConfig = getPlanConfig(lifecycle.hasPaidPlan ? lifecycle.plan : null, isTrial);
 
     let blockedFeatures: string[] = [];
-    if (!isActive) {
+    if (!lifecycle.isActive) {
       blockedFeatures = [
         '/dashboard',
         '/inbox',
@@ -166,9 +125,9 @@ export async function GET() {
         '/contacts',
         '/pipelines',
         '/agents',
-        '/notifications'
+        '/notifications',
       ];
-    } else if (!isTrial && hasPaidPlan) {
+    } else if (!isTrial && lifecycle.hasPaidPlan) {
       if (!planConfig.features.qrCoexistence) blockedFeatures.push('/dashboard/coexistence');
       if (!planConfig.features.broadcasts) blockedFeatures.push('/broadcasts', '/broadcasts/new');
       if (!planConfig.features.automations) blockedFeatures.push('/automations');
@@ -176,17 +135,13 @@ export async function GET() {
       if (!planConfig.features.pipelines) blockedFeatures.push('/pipelines');
     }
 
-    const currentPlanLimits = isActive
+    const currentPlanLimits = lifecycle.isActive
       ? {
           messages: planConfig.maxMessages,
           contacts: planConfig.maxContacts,
-          users: planConfig.maxAgents
+          users: planConfig.maxAgents,
         }
-      : {
-          messages: 0,
-          contacts: 0,
-          users: 0
-        };
+      : { messages: 0, contacts: 0, users: 0 };
 
     const lockedFeatures = {
       metaApi: false,
@@ -200,24 +155,30 @@ export async function GET() {
       templates: false,
       webhooks: false,
       exportContacts: false,
-      prioritySupport: false
+      prioritySupport: false,
     };
 
     return NextResponse.json({
-      status: effectiveStatus,
-      plan: isActive ? (hasPaidPlan ? (account.subscription_plan || account.subscriptionPlan) : 'trial') : 'none',
-      planConfig: isActive ? planConfig : null,
-      trialEndsAt: trialEndsAtDate?.toISOString() || null,
-      subscriptionExpiresAt: account.subscription_expires_at || account.subscriptionExpiresAt || null,
-      daysRemaining,
-      isActive,
+      status: lifecycle.status,
+      clientCategory: lifecycle.clientCategory,
+      plan: lifecycle.isActive ? lifecycle.plan : 'none',
+      planConfig: lifecycle.isActive ? planConfig : null,
+      durationMonths: lifecycle.durationMonths,
+      subscriptionStartedAt: lifecycle.startedAt,
+      subscriptionExpiresAt: lifecycle.expiresAt,
+      trialEndsAt: lifecycle.trialEndsAt,
+      daysRemaining: lifecycle.daysRemaining,
+      isExpiringSoon: lifecycle.isExpiringSoon,
+      isActive: lifecycle.isActive,
       isOwner,
-      isSuperAdmin,
+      isSuperAdmin: false,
       isTrial,
+      lastInvoiceNumber: account.lastInvoiceNumber || null,
+      lastPaymentId: account.lastPaymentId || null,
       trialUsage,
       currentPlanLimits,
-      planFeatures: isActive ? planConfig.features : lockedFeatures,
-      blockedFeatures
+      planFeatures: lifecycle.isActive ? planConfig.features : lockedFeatures,
+      blockedFeatures,
     });
   } catch (err) {
     return toErrorResponse(err);
