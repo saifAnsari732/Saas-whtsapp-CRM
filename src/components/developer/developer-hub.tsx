@@ -226,6 +226,16 @@ export function DeveloperHub() {
     void loadAll();
   }, [loadAll]);
 
+  const activeTemplate = useMemo(() => {
+    return templates.find((t) => t.name === playTemplateName) || null;
+  }, [templates, playTemplateName]);
+
+  const selectedTemplateVarCount = useMemo(() => {
+    if (!activeTemplate?.body_text) return 0;
+    const matches = activeTemplate.body_text.match(/\{\{\d+\}\}/g);
+    return matches ? matches.length : 0;
+  }, [activeTemplate]);
+
   // Build request JSON payload dynamically from form controls
   const requestPayload = useMemo(() => {
     const base: Record<string, unknown> = {
@@ -237,10 +247,12 @@ export function DeveloperHub() {
     if (playType === 'text') {
       base.text = playText;
     } else if (playType === 'template') {
-      const params = playTemplateParams
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const params = selectedTemplateVarCount > 0
+        ? playTemplateParams
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : [];
       base.template = {
         name: playTemplateName.trim() || 'hello_world',
         language: playTemplateLang.trim() || 'en_US',
@@ -781,17 +793,23 @@ echo $response;`;
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <Label className="text-xs">
-                        Template Variables {'{{1}}, {{2}}'} (comma-separated)
-                      </Label>
-                      <Input
-                        value={playTemplateParams}
-                        onChange={(e) => setPlayTemplateParams(e.target.value)}
-                        placeholder="Rahul, ORD-9921"
-                        className="text-xs"
-                      />
-                    </div>
+                    {selectedTemplateVarCount > 0 ? (
+                      <div className="space-y-1">
+                        <Label className="text-xs">
+                          Template Variables ({selectedTemplateVarCount} required, comma-separated)
+                        </Label>
+                        <Input
+                          value={playTemplateParams}
+                          onChange={(e) => setPlayTemplateParams(e.target.value)}
+                          placeholder="e.g. Rahul, ORD-9921"
+                          className="text-xs font-mono"
+                        />
+                      </div>
+                    ) : (
+                      <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-[11px] text-emerald-700 dark:text-emerald-400">
+                        ✓ This template has no variables (0 parameters needed). Ready to send!
+                      </div>
+                    )}
                   </div>
                 )}
 
