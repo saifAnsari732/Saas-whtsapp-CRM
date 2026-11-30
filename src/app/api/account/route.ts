@@ -27,10 +27,17 @@ import {
 export async function GET() {
   try {
     const ctx = await getCurrentAccount();
-    return NextResponse.json({
-      account: ctx.account,
-      role: ctx.role,
-    });
+    return NextResponse.json(
+      {
+        account: ctx.account,
+        role: ctx.role,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=15, stale-while-revalidate=60',
+        },
+      }
+    );
   } catch (err) {
     return toErrorResponse(err);
   }

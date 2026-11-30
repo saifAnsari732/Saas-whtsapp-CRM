@@ -218,6 +218,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               {/* Primary Action Button */}
               <Link
                 href={isAccountLocked ? "/billing" : "/broadcasts/new"}
+                prefetch={true}
                 className={cn(
                   "flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98]",
                   isAccountLocked
@@ -242,6 +243,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <div className="flex flex-col gap-1.5 mt-2.5">
                 <Link
                   href="/settings?tab=whatsapp"
+                  prefetch={true}
                   className="flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100/80 hover:bg-slate-200/80 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs transition-all"
                 >
                   <Smartphone className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
@@ -250,6 +252,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 </Link>
                 <Link
                   href="/dashboard/coexistence"
+                  prefetch={true}
                   className="flex items-center justify-center gap-2 rounded-xl py-2 px-3 text-xs font-semibold text-slate-700 dark:text-slate-300 bg-slate-100/80 hover:bg-slate-200/80 dark:bg-zinc-800/80 dark:hover:bg-zinc-700/80 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs transition-all"
                 >
                   <Smartphone className="h-3.5 w-3.5 text-blue-600 shrink-0" />
@@ -275,6 +278,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={true}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-150",
                       isActive
@@ -329,6 +333,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={true}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 lg:py-2.5",
                       isActive
@@ -348,6 +353,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
               <li>
                 <Link
                   href="/admin"
+                  prefetch={true}
                   className={cn(
                     "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 lg:py-2.5",
                     pathname.startsWith("/admin")
@@ -364,6 +370,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
             <li>
               <Link
                 href="/profile"
+                prefetch={true}
                 className={cn(
                   "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 lg:py-2.5",
                   pathname.startsWith("/profile")

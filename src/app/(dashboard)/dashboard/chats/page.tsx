@@ -31,8 +31,23 @@ interface Template {
 }
 
 export default function WhatsAppChatsPage() {
-  const [chats, setChats] = useState<BaileysChat[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [chats, setChats] = useState<BaileysChat[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const raw = sessionStorage.getItem("wacrm_cached_chats");
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return !sessionStorage.getItem("wacrm_cached_chats");
+    } catch {
+      return true;
+    }
+  });
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "groups" | "direct">("all");
@@ -49,7 +64,7 @@ export default function WhatsAppChatsPage() {
   }, []);
 
   const fetchChats = async () => {
-    setLoading(true);
+    if (chats.length === 0) setLoading(true);
     setError(null);
     try {
       const res = await fetch("/api/whatsapp/baileys/chats");
@@ -57,7 +72,11 @@ export default function WhatsAppChatsPage() {
       
       if (!res.ok) throw new Error(data.error || "Failed to fetch chats");
       
-      setChats(data.data || []);
+      const incoming = data.data || [];
+      setChats(incoming);
+      try {
+        sessionStorage.setItem("wacrm_cached_chats", JSON.stringify(incoming));
+      } catch {}
     } catch (err: any) {
       setError(err.message);
     } finally {

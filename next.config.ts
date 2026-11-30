@@ -41,6 +41,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     webpackBuildWorker: false,
+    staleTimes: {
+      dynamic: 30,
+      static: 180,
+    },
   },
   allowedDevOrigins: [
     "*.ngrok-free.app",

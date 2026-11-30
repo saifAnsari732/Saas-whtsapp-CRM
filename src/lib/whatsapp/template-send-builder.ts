@@ -166,6 +166,7 @@ function buildButtonComponent(
   button: TemplateButton,
   index: number,
   override: string | undefined,
+  bodyParams?: string[],
 ): MetaSendComponent | null {
   if (!buttonNeedsSendParam(button, override)) return null;
 
@@ -186,7 +187,10 @@ function buildButtonComponent(
       };
     }
     case 'COPY_CODE': {
-      const code = override?.trim() || button.example;
+      // For authentication/OTP templates, if no explicit button override is supplied,
+      // dynamically use the OTP from the first body parameter ({{1}}) so the copied code
+      // always matches the delivered OTP.
+      const code = override?.trim() || bodyParams?.[0]?.trim() || button.example || '123456';
       return {
         type: 'button',
         sub_type: 'copy_code',
@@ -228,7 +232,7 @@ export function buildSendComponents(
   if (template.buttons?.length) {
     template.buttons.forEach((btn, i) => {
       const override = params.buttonParams?.[i];
-      const component = buildButtonComponent(btn, i, override);
+      const component = buildButtonComponent(btn, i, override, params.body);
       if (component) out.push(component);
     });
   }

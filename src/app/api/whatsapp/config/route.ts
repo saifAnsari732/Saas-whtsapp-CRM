@@ -369,14 +369,21 @@ export async function GET(request: Request) {
     }
 
     if (phoneInfo) {
-      return NextResponse.json({
-        connected: true,
-        config: mappedConfig,
-        phone_info: phoneInfo,
-        waba_info: wabaInfo,
-        messaging_limit: messagingLimit,
-        payment_status: paymentStatus,
-      })
+      return NextResponse.json(
+        {
+          connected: true,
+          config: mappedConfig,
+          phone_info: phoneInfo,
+          waba_info: wabaInfo,
+          messaging_limit: messagingLimit,
+          payment_status: paymentStatus,
+        },
+        {
+          headers: {
+            'Cache-Control': 'private, max-age=15, stale-while-revalidate=60',
+          },
+        }
+      )
     }
 
     return NextResponse.json(
@@ -386,7 +393,12 @@ export async function GET(request: Request) {
         reason: 'meta_api_error',
         message: 'Could not verify WhatsApp connection with Meta.',
       },
-      { status: 200 }
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'private, max-age=10, stale-while-revalidate=30',
+        },
+      }
     )
   } catch (error) {
     console.error('Error in WhatsApp config GET:', error)

@@ -121,6 +121,7 @@ interface TemplateOption {
     text: string;
     url?: string;
     phone_number?: string;
+    example?: string;
   }>;
 }
 
@@ -131,6 +132,17 @@ const DEFAULT_SYSTEM_TEMPLATES: TemplateOption[] = [
     category: 'Utility',
     header_type: 'none',
     body_text: 'Welcome and congratulations! This message confirms that your WhatsApp Cloud API integration is live.',
+  },
+  {
+    name: 'otp_verification',
+    language: 'en_US',
+    category: 'Authentication',
+    header_type: 'none',
+    body_text: '{{1}} is your verification code. For your security, do not share this OTP with anyone. Valid for 10 minutes.',
+    footer_text: 'Security Verification',
+    buttons: [
+      { type: 'COPY_CODE', text: 'Copy Code', example: '492018' },
+    ],
   },
   {
     name: 'order_status_update',
@@ -206,12 +218,43 @@ export function DeveloperHub() {
     }
   }, []);
 
-  // Data states
-  const [keys, setKeys] = useState<ApiKeyItem[]>([]);
-  const [webhooks, setWebhooks] = useState<WebhookItem[]>([]);
-  const [logs, setLogs] = useState<ApiLogItem[]>([]);
+  // Data states with instant SWR sessionStorage hydration
+  const [keys, setKeys] = useState<ApiKeyItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = sessionStorage.getItem('wacrm_cached_dev_keys');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [webhooks, setWebhooks] = useState<WebhookItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = sessionStorage.getItem('wacrm_cached_dev_webhooks');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [logs, setLogs] = useState<ApiLogItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = sessionStorage.getItem('wacrm_cached_dev_logs');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [templates, setTemplates] = useState<TemplateOption[]>(DEFAULT_SYSTEM_TEMPLATES);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return !sessionStorage.getItem('wacrm_cached_dev_keys');
+    } catch {
+      return true;
+    }
+  });
 
   // Create API key dialog state
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
@@ -266,27 +309,33 @@ export function DeveloperHub() {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   const loadAll = useCallback(async () => {
-    setLoading(true);
+    if (keys.length === 0) setLoading(true);
     try {
       const headers = await getAuthHeaders();
       const [keysRes, whRes, logsRes, tmplRes] = await Promise.all([
-        fetch('/api/account/api-keys', { headers, cache: 'no-store' }),
-        fetch('/api/account/webhooks', { headers, cache: 'no-store' }),
-        fetch('/api/account/api-logs', { headers, cache: 'no-store' }),
-        fetch('/api/whatsapp/templates?status=all', { headers, cache: 'no-store' }),
+        fetch('/api/account/api-keys', { headers }),
+        fetch('/api/account/webhooks', { headers }),
+        fetch('/api/account/api-logs', { headers }),
+        fetch('/api/whatsapp/templates?status=all', { headers }),
       ]);
 
       if (keysRes.ok) {
         const d = await keysRes.json();
-        setKeys(Array.isArray(d.keys) ? d.keys : []);
+        const incoming = Array.isArray(d.keys) ? d.keys : [];
+        setKeys(incoming);
+        try { sessionStorage.setItem('wacrm_cached_dev_keys', JSON.stringify(incoming)); } catch {}
       }
       if (whRes.ok) {
         const d = await whRes.json();
-        setWebhooks(Array.isArray(d.webhooks) ? d.webhooks : []);
+        const incoming = Array.isArray(d.webhooks) ? d.webhooks : [];
+        setWebhooks(incoming);
+        try { sessionStorage.setItem('wacrm_cached_dev_webhooks', JSON.stringify(incoming)); } catch {}
       }
       if (logsRes.ok) {
         const d = await logsRes.json();
-        setLogs(Array.isArray(d.logs) ? d.logs : []);
+        const incoming = Array.isArray(d.logs) ? d.logs : [];
+        setLogs(incoming);
+        try { sessionStorage.setItem('wacrm_cached_dev_logs', JSON.stringify(incoming)); } catch {}
       }
       if (tmplRes.ok) {
         const d = await tmplRes.json();
@@ -388,9 +437,17 @@ export function DeveloperHub() {
 
       if (!isHelloWorld) {
         if (detectedVariables.length > 0) {
-          tmplObj.params = detectedVariables.map((v, idx) => templateVarValues[v]?.trim() || `Value_${idx + 1}`);
+          tmplObj.params = detectedVariables.map((v, idx) => templateVarValues[v]?.trim() || (playTemplateName.toLowerCase().includes('otp') ? '492018' : `Value_${idx + 1}`));
         } else if (playTemplateParams.trim()) {
           tmplObj.params = playTemplateParams.split(',').map((s) => s.trim()).filter(Boolean);
+        }
+
+        if (activeTemplate?.buttons?.some((b) => b.type === 'COPY_CODE')) {
+          const copyCodeBtnIdx = activeTemplate.buttons.findIndex((b) => b.type === 'COPY_CODE');
+          const codeVal = (tmplObj.params as string[])?.[0] || '492018';
+          tmplObj.button_params = {
+            [copyCodeBtnIdx]: codeVal,
+          };
         }
       }
 

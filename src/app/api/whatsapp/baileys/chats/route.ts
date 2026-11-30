@@ -272,11 +272,18 @@ export async function GET(request: Request) {
     const resultChats = await fetchPromise;
     delete global.inFlightBaileysChatFetch[user.id];
 
-    return NextResponse.json({
-      success: true,
-      data: resultChats,
-      count: resultChats.length,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: resultChats,
+        count: resultChats.length,
+      },
+      {
+        headers: {
+          'Cache-Control': 'private, max-age=5, stale-while-revalidate=20',
+        },
+      }
+    );
   } catch (error: any) {
     if (currentUserId) {
       delete global.inFlightBaileysChatFetch?.[currentUserId];
