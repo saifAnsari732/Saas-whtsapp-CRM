@@ -25,7 +25,7 @@ const plusJakarta = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://Techmine CRM.kisandigital.org"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://www.techmine.online"),
   title: {
     default: "Techmine CRM — Official WhatsApp Business API Platform | CRM, Automation & Bulk Messaging",
     template: "%s | Techmine CRM",

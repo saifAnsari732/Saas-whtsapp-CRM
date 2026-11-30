@@ -709,7 +709,7 @@ export default function CoexistenceSetupPage() {
     setTmplFormFooter("");
     setTmplFormButtons([
       { type: "QUICK_REPLY", text: "Interested" },
-      { type: "URL", text: "Visit Website", url: "https://Techmine CRM.com" }
+      { type: "URL", text: "Visit Website", url: "https://www.techmine.online" }
     ]);
     setTemplateEditorOpen(true);
   };

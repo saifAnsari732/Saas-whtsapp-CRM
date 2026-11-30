@@ -24,7 +24,7 @@ export const DEMO_TEMPLATES = [
     buttons: [
       { type: 'QUICK_REPLY', text: 'Explore Features' },
       { type: 'QUICK_REPLY', text: 'Book Free Demo' },
-      { type: 'URL', text: 'Visit Website', url: 'https://Techmine CRM.com' }
+      { type: 'URL', text: 'Visit Website', url: 'https://www.techmine.online' }
     ],
     status: 'Approved'
   },
@@ -38,7 +38,7 @@ export const DEMO_TEMPLATES = [
     footer_text: 'Terms & conditions apply',
     buttons: [
       { type: 'QUICK_REPLY', text: 'Claim 30% OFF' },
-      { type: 'URL', text: 'Shop Online', url: 'https://Techmine CRM.com/pricing' },
+      { type: 'URL', text: 'Shop Online', url: 'https://www.techmine.online/pricing' },
       { type: 'PHONE_NUMBER', text: 'Call Sales', phone_number: '+919511450914' }
     ],
     status: 'Approved'
@@ -83,7 +83,7 @@ export const DEMO_TEMPLATES = [
     footer_text: 'We value your feedback',
     buttons: [
       { type: 'QUICK_REPLY', text: '5 Stars ⭐⭐⭐⭐⭐' },
-      { type: 'URL', text: 'Write Review', url: 'https://Techmine CRM.com/reviews' },
+      { type: 'URL', text: 'Write Review', url: 'https://www.techmine.online/reviews' },
       { type: 'QUICK_REPLY', text: 'Talk to Support' }
     ],
     status: 'Approved'
@@ -99,7 +99,7 @@ export const DEMO_TEMPLATES = [
     footer_text: 'Limited Period Offer • Techmine CRM',
     buttons: [
       { type: 'QUICK_REPLY', text: 'Claim 40% OFF 🎉' },
-      { type: 'URL', text: 'View Catalog', url: 'https://Techmine CRM.com' }
+      { type: 'URL', text: 'View Catalog', url: 'https://www.techmine.online' }
     ],
     status: 'Approved'
   }
