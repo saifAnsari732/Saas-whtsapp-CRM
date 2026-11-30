@@ -147,6 +147,7 @@ describe('External Developer API Gateway (/api/v1/messages & /api/v1/me)', () =>
       conversation_id: 'conv_c_919876543210',
       contact_id: 'c_919876543210',
       contact_created: true,
+      channel: 'cloud_api',
       status: 'sent',
     });
 
@@ -187,5 +188,110 @@ describe('External Developer API Gateway (/api/v1/messages & /api/v1/me)', () =>
 
     const res = await sendV1Message(req);
     expect(res.status).toBe(403);
+  });
+
+  it('binds otp_code directly to templateParams and copy_code button', async () => {
+    findActiveKeyByHash.mockResolvedValue(activeKeyRow());
+    resolveConversationByPhone.mockResolvedValue({
+      conversationId: 'conv_otp_123',
+      contactId: 'c_919876543210',
+      contactCreated: false,
+    });
+    sendMessageToConversation.mockResolvedValue({
+      messageId: 'msg_otp_999',
+      whatsappMessageId: 'wamid.OTP999',
+    });
+
+    const req = new Request('https://crm.example.com/api/v1/messages', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${LIVE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: '+919876543210',
+        type: 'template',
+        template_name: 'otp_verification',
+        otp_code: '849201',
+      }),
+    });
+
+    const res = await sendV1Message(req);
+    expect(res.status).toBe(201);
+    expect(sendMessageToConversation).toHaveBeenCalledWith(
+      expect.anything(),
+      'acct_tenant_99',
+      expect.objectContaining({
+        templateName: 'otp_verification',
+        templateParams: ['849201'],
+        templateMessageParams: expect.objectContaining({
+          body: ['849201'],
+          buttonParams: { 0: '849201' },
+        }),
+      })
+    );
+  });
+
+  it('blocks SQL injection and XSS payloads with 400 security_violation', async () => {
+    findActiveKeyByHash.mockResolvedValue(activeKeyRow());
+
+    const req = new Request('https://crm.example.com/api/v1/messages', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${LIVE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: '+919876543210',
+        type: 'text',
+        text: "hello'; DROP TABLE users; --",
+      }),
+    });
+
+    const res = await sendV1Message(req);
+    const json = await res.json();
+    expect(res.status).toBe(400);
+    expect(json.error.code).toBe('security_violation');
+    expect(sendMessageToConversation).not.toHaveBeenCalled();
+  });
+
+  it('dispatches via Coexistence socket when channel is coexistence', async () => {
+    findActiveKeyByHash.mockResolvedValue(activeKeyRow());
+    resolveConversationByPhone.mockResolvedValue({
+      conversationId: 'conv_coex_123',
+      contactId: 'c_919876543210',
+      contactCreated: false,
+    });
+
+    const mockCoexSendMessage = vi.fn().mockResolvedValue({ key: { id: 'msg_coex_1' } });
+    global.waSockets = {
+      acct_tenant_99: {
+        user: { id: 'bot@s.whatsapp.net' },
+        sendMessage: mockCoexSendMessage,
+      } as any,
+    };
+
+    const req = new Request('https://crm.example.com/api/v1/messages', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${LIVE_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        to: '+919876543210',
+        type: 'text',
+        text: 'Hello from Coexistence External API!',
+        channel: 'coexistence',
+      }),
+    });
+
+    const res = await sendV1Message(req);
+    const json = await res.json();
+    expect(res.status).toBe(201);
+    expect(json.data.channel).toBe('coexistence');
+    expect(mockCoexSendMessage).toHaveBeenCalledWith(
+      '919876543210@s.whatsapp.net',
+      { text: 'Hello from Coexistence External API!' }
+    );
   });
 });

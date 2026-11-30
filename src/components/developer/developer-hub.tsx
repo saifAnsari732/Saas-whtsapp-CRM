@@ -283,10 +283,12 @@ export function DeveloperHub() {
 
   // Playground & Code Generator state
   const [playApiKey, setPlayApiKey] = useState('');
+  const [playChannel, setPlayChannel] = useState<'auto' | 'cloud_api' | 'coexistence'>('auto');
   const [playTo, setPlayTo] = useState('+919876543210');
   const [playCustomerName, setPlayCustomerName] = useState('Rahul Sharma');
   const [playType, setPlayType] = useState<'template' | 'text' | 'image' | 'document'>('template');
   const [playText, setPlayText] = useState('Hello! Your OTP verification code is 482910.');
+  const [playOtpCode, setPlayOtpCode] = useState('492018');
   const [playTemplateName, setPlayTemplateName] = useState('hello_world');
   const [playTemplateLang, setPlayTemplateLang] = useState('en_US');
   const [playTemplateParams, setPlayTemplateParams] = useState('');
@@ -423,28 +425,39 @@ export function DeveloperHub() {
       type: playType,
     };
 
+    if (playChannel !== 'auto') {
+      base.channel = playChannel;
+    }
+
     if (playType === 'text') {
       base.text = playText;
     } else if (playType === 'template') {
+      const isOtp = playTemplateName.toLowerCase().includes('otp');
       const tmplObj: Record<string, unknown> = {
         name: playTemplateName.trim() || 'hello_world',
         language: playTemplateLang.trim() || 'en_US',
       };
+
+      if (isOtp) {
+        base.otp_code = playOtpCode.trim() || '492018';
+      }
 
       if (hasMediaHeader && templateMediaUrl.trim()) {
         tmplObj.header_media_url = templateMediaUrl.trim();
       }
 
       if (!isHelloWorld) {
-        if (detectedVariables.length > 0) {
-          tmplObj.params = detectedVariables.map((v, idx) => templateVarValues[v]?.trim() || (playTemplateName.toLowerCase().includes('otp') ? '492018' : `Value_${idx + 1}`));
+        if (isOtp) {
+          tmplObj.params = [playOtpCode.trim() || '492018'];
+        } else if (detectedVariables.length > 0) {
+          tmplObj.params = detectedVariables.map((v, idx) => templateVarValues[v]?.trim() || `Value_${idx + 1}`);
         } else if (playTemplateParams.trim()) {
           tmplObj.params = playTemplateParams.split(',').map((s) => s.trim()).filter(Boolean);
         }
 
         if (activeTemplate?.buttons?.some((b) => b.type === 'COPY_CODE')) {
           const copyCodeBtnIdx = activeTemplate.buttons.findIndex((b) => b.type === 'COPY_CODE');
-          const codeVal = (tmplObj.params as string[])?.[0] || '492018';
+          const codeVal = isOtp ? (playOtpCode.trim() || '492018') : ((tmplObj.params as string[])?.[0] || '492018');
           tmplObj.button_params = {
             [copyCodeBtnIdx]: codeVal,
           };
@@ -462,8 +475,10 @@ export function DeveloperHub() {
   }, [
     playTo,
     playCustomerName,
+    playChannel,
     playType,
     playText,
+    playOtpCode,
     playTemplateName,
     playTemplateLang,
     hasMediaHeader,
@@ -933,27 +948,67 @@ echo "Response: " . $response . "\\n";`;
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold">Message Type</Label>
-                  <Select
-                    value={playType}
-                    onValueChange={(v) => setPlayType(v as typeof playType)}
-                  >
-                    <SelectTrigger className="text-xs focus-visible:ring-blue-700">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="template">
-                        Approved Cloud API Template (Best for OTP / Business Initiated)
-                      </SelectItem>
-                      <SelectItem value="text">
-                        Text Message (24h Window / QR Coexistence)
-                      </SelectItem>
-                      <SelectItem value="image">Image with Caption</SelectItem>
-                      <SelectItem value="document">PDF / Document (Invoice / Receipt)</SelectItem>
-                    </SelectContent>
-                  </Select>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Message Type</Label>
+                    <Select
+                      value={playType}
+                      onValueChange={(v) => setPlayType(v as typeof playType)}
+                    >
+                      <SelectTrigger className="text-xs focus-visible:ring-blue-700">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="template">
+                          Approved Template (OTP / Alerts)
+                        </SelectItem>
+                        <SelectItem value="text">
+                          Text Message (Session / Chat)
+                        </SelectItem>
+                        <SelectItem value="image">Image with Caption</SelectItem>
+                        <SelectItem value="document">PDF / Document (Invoice / Receipt)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-semibold">Delivery Engine / Channel</Label>
+                    <Select
+                      value={playChannel}
+                      onValueChange={(v) => setPlayChannel(v as typeof playChannel)}
+                    >
+                      <SelectTrigger className="text-xs focus-visible:ring-blue-700">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">
+                          Auto (Smart Route: Cloud API or Phone QR)
+                        </SelectItem>
+                        <SelectItem value="cloud_api">
+                          Meta Cloud API (Official WABA)
+                        </SelectItem>
+                        <SelectItem value="coexistence">
+                          WhatsApp Coexistence (Linked Phone • ₹0 Fees)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
+
+                {playType === 'template' && playTemplateName.toLowerCase().includes('otp') && (
+                  <div className="space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+                    <Label className="text-xs font-bold text-amber-700 dark:text-amber-400 flex items-center justify-between">
+                      <span>OTP Verification Code</span>
+                      <span className="text-[10px] uppercase font-mono font-bold">Auto-binds to Copy Code Button</span>
+                    </Label>
+                    <Input
+                      placeholder="492018"
+                      value={playOtpCode}
+                      onChange={(e) => setPlayOtpCode(e.target.value)}
+                      className="font-mono text-xs font-bold tracking-widest bg-white dark:bg-zinc-900 border-amber-500/40"
+                    />
+                  </div>
+                )}
 
                 {playType === 'template' && (
                   <div className="space-y-3.5 rounded-2xl border border-blue-200/60 dark:border-zinc-800 bg-blue-50/20 dark:bg-zinc-900/50 p-4 shadow-2xs">
