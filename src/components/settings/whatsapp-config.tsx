@@ -508,20 +508,22 @@ export function WhatsAppConfig() {
 
   return (
     <section className="animate-in fade-in-50 duration-200">
-      <Script
-        src="https://connect.facebook.net/en_US/sdk.js"
-        strategy="lazyOnload"
-        onLoad={() => {
-          if (window.FB) {
-            window.FB.init({
-              appId: fbAppId,
-              autoLogAppEvents: true,
-              xfbml: true,
-              version: 'v20.0',
-            });
-          }
-        }}
-      />
+      {fbAppId ? (
+        <Script
+          src="https://connect.facebook.net/en_US/sdk.js"
+          strategy="lazyOnload"
+          onLoad={() => {
+            if (window.FB) {
+              window.FB.init({
+                appId: fbAppId,
+                autoLogAppEvents: false,
+                xfbml: false,
+                version: 'v20.0',
+              });
+            }
+          }}
+        />
+      ) : null}
       <SettingsPanelHead
         title={t("title")}
         description={t("description")}
