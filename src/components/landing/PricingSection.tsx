@@ -230,14 +230,14 @@ export default function PricingSection() {
                   
                   {/* Action Button */}
                   <Link
-                    href={`/billing`}
+                    href={`/signup?plan=${plan.id}`}
                     className={`w-full py-3 rounded-xl font-bold text-sm text-center mb-6 transition-all block ${
                       plan.popular
                         ? "bg-[#00A884] hover:bg-[#008f70] text-white shadow-md shadow-[#00A884]/20"
                         : "bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200/80"
                     }`}
                   >
-                    {plan.id === "starter" ? "Get Started" : "Upgrade"}
+                    {plan.id === "coexistence" ? "Start Free Trial" : "Get Started"}
                   </Link>
 
                   {/* Services Included */}

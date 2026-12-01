@@ -3,9 +3,21 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu, X, ChevronDown } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Menu, X } from "lucide-react";
+
+const NAV_ITEMS = [
+  { label: "Home", href: "/" },
+  { label: "WhatsApp API", href: "/features/whatsapp-business-api" },
+  { label: "AI Chatbot", href: "/features/whatsapp-ai-chatbot" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "API Docs", href: "/docs" },
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+];
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -22,61 +34,44 @@ export default function Navbar() {
       className={`fixed top-0 w-full z-50 transition-all duration-300 ${
         isScrolled
           ? "bg-white/95 backdrop-blur-md shadow-xs border-b border-gray-100 py-3"
-          : "bg-transparent py-4 sm:py-5"
+          : "bg-white/85 backdrop-blur-sm py-4 sm:py-5"
       }`}
     >
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10">
-        <div className="flex justify-between items-center h-18 sm:h-22">
+        <div className="flex justify-between items-center h-16 sm:h-20">
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 py-1">
+          <Link href="/" className="flex items-center gap-2.5 py-1" aria-label="Techmine CRM Home">
             <Image
               src="/techmine-logo.png"
-              alt="Techmine CRM"
+              alt="Techmine CRM — Official WhatsApp Business API Platform"
               width={320}
               height={90}
               priority
-              className="h-16 sm:h-20 md:h-24 max-h-24 w-auto object-contain transition-all hover:scale-105 duration-200"
+              className="h-14 sm:h-18 md:h-20 max-h-20 w-auto object-contain transition-all hover:scale-105 duration-200"
             />
           </Link>
 
           {/* Nav Links */}
-          <nav className="hidden md:flex items-center gap-7 lg:gap-8">
-            <Link
-              href="/"
-              className="text-[#00A884] font-semibold text-sm relative pb-1 after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#00A884] after:rounded-full"
-            >
-              Home
-            </Link>
-            <Link
-              href="#services"
-              className="text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
-            >
-              Services
-            </Link>
-            <Link
-              href="#features"
-              className="text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
-            >
-              Features
-            </Link>
-            <Link
-              href="#pricing"
-              className="text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
-            >
-              Pricing
-            </Link>
-            <Link
-              href="#about"
-              className="text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
-            >
-              About
-            </Link>
-            <Link
-              href="#contact"
-              className="text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
-            >
-              Contact
-            </Link>
+          <nav aria-label="Primary Navigation" className="hidden lg:flex items-center gap-6 xl:gap-7">
+            {NAV_ITEMS.map((item) => {
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname === item.href || pathname.startsWith(item.href + "/");
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={
+                    isActive
+                      ? "text-[#00A884] font-semibold text-sm relative pb-1 after:absolute after:bottom-0 after:left-0 after:w-full after:h-[2px] after:bg-[#00A884] after:rounded-full"
+                      : "text-slate-600 hover:text-slate-900 font-medium text-sm transition-colors"
+                  }
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
           </nav>
 
           {/* Right Action Buttons */}
@@ -99,7 +94,8 @@ export default function Navbar() {
           {/* Mobile Menu Button */}
           <button
             type="button"
-            className="md:hidden p-2 text-slate-700"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            className="lg:hidden p-2 text-slate-700"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -109,31 +105,28 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-b border-gray-100 px-6 py-5 shadow-lg space-y-4">
-          <Link href="/" onClick={() => setMobileMenuOpen(false)} className="block text-[#00A884] font-semibold text-sm">
-            Home
-          </Link>
-          <Link href="#services" onClick={() => setMobileMenuOpen(false)} className="block text-slate-700 font-medium text-sm">
-            Services
-          </Link>
-          <Link href="#features" onClick={() => setMobileMenuOpen(false)} className="block text-slate-700 font-medium text-sm">
-            Features
-          </Link>
-          <Link href="#pricing" onClick={() => setMobileMenuOpen(false)} className="block text-slate-700 font-medium text-sm">
-            Pricing
-          </Link>
-          <Link href="#contact" onClick={() => setMobileMenuOpen(false)} className="block text-slate-700 font-medium text-sm">
-            Contact
-          </Link>
+        <div className="lg:hidden bg-white border-b border-gray-100 px-6 py-5 shadow-lg space-y-3.5">
+          {NAV_ITEMS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-slate-700 hover:text-[#00A884] font-medium text-sm"
+            >
+              {item.label}
+            </Link>
+          ))}
           <div className="pt-3 border-t border-gray-100 flex flex-col gap-2">
             <Link
               href="/login"
+              onClick={() => setMobileMenuOpen(false)}
               className="w-full text-center py-2.5 rounded-full text-slate-700 font-medium text-sm border border-slate-200"
             >
               Login
             </Link>
             <Link
               href="/signup"
+              onClick={() => setMobileMenuOpen(false)}
               className="w-full text-center py-2.5 rounded-full bg-[#00A884] text-white font-semibold text-sm"
             >
               Get Started Free →

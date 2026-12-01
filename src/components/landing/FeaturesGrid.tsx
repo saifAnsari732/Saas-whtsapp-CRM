@@ -22,16 +22,18 @@ const features = [
     badge: 'Meta Verified',
     accentColor: 'text-[#00A884]',
     iconBg: 'bg-[#E8F8F5] border-[#D1F2EB]',
-    highlight: 'Zero Ban Risk'
+    highlight: 'Zero Ban Risk',
+    href: '/features/whatsapp-business-api',
   },
   {
     icon: Bot,
-    title: 'Message Automation',
-    description: 'Create multi-step chatbots, automated greeting sequences, and instant FAQ auto-replies 24/7.',
+    title: 'AI Chatbot & Follow-ups',
+    description: 'Create multi-step AI chatbots, automated greeting sequences, and instant FAQ auto-replies 24/7.',
     badge: 'AI Powered',
     accentColor: 'text-blue-600',
     iconBg: 'bg-blue-50 border-blue-100',
-    highlight: '< 2s Response'
+    highlight: '< 2s Response',
+    href: '/features/whatsapp-ai-chatbot',
   },
   {
     icon: Send,
@@ -40,34 +42,38 @@ const features = [
     badge: 'High Delivery',
     accentColor: 'text-emerald-600',
     iconBg: 'bg-emerald-50 border-emerald-100',
-    highlight: '98% Open Rate'
+    highlight: '98% Open Rate',
+    href: '/features/whatsapp-bulk-broadcast',
   },
   {
     icon: Users2,
-    title: 'Smart Contact Management',
-    description: 'Organize leads with custom attributes, dynamic audience tags, multi-agent assign & live chat inbox.',
-    badge: 'CRM Integrated',
+    title: 'WhatsApp Coexistence (QR)',
+    description: 'Link your existing WhatsApp phone in 10 seconds with dual-device sync, shared inbox & ₹0 Meta fees.',
+    badge: 'Zero Meta Fees',
     accentColor: 'text-indigo-600',
     iconBg: 'bg-indigo-50 border-indigo-100',
-    highlight: 'Team Inbox'
+    highlight: 'Dual-Device Sync',
+    href: '/features/whatsapp-coexistence',
   },
   {
     icon: FileImage,
-    title: 'Rich Media & Templates',
-    description: 'Send high-converting catalog messages, PDFs, image carousels and interactive call-to-action buttons.',
-    badge: 'Interactive',
+    title: 'WhatsApp OTP & REST API',
+    description: 'Send instant OTPs with Copy-Code buttons, order alerts, and PDF invoices from any backend app.',
+    badge: 'Developer Ready',
     accentColor: 'text-amber-600',
     iconBg: 'bg-amber-50 border-amber-100',
-    highlight: 'Meta Approved'
+    highlight: 'REST API + Webhooks',
+    href: '/features/whatsapp-otp-api',
   },
   {
     icon: BarChart3,
-    title: 'Real-Time Analytics & Reports',
-    description: 'Track sent, delivered, read, and reply rates live. Export campaign ROI and agent performance metrics.',
+    title: 'Real-Time Analytics & Pricing',
+    description: 'Track sent, delivered, read, and reply rates live with transparent plans starting at ₹499/month.',
     badge: 'Live KPI',
     accentColor: 'text-violet-600',
     iconBg: 'bg-violet-50 border-violet-100',
-    highlight: 'Instant Insights'
+    highlight: 'Instant Insights',
+    href: '/pricing',
   }
 ];
 
@@ -155,9 +161,13 @@ export default function FeaturesGrid() {
                     <Zap className="w-3 h-3 fill-current" />
                     {feature.highlight}
                   </span>
-                  <span className="text-[#00A884] font-semibold text-[11px]">
-                    Included
-                  </span>
+                  <Link
+                    href={feature.href}
+                    className="text-[#00A884] hover:text-[#007a5f] font-semibold text-[11px] inline-flex items-center gap-1"
+                  >
+                    <span>Learn more</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
                 </div>
               </motion.div>
             );

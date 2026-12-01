@@ -106,26 +106,26 @@ export default function HeroSection() {
           
           {/* LEFT COLUMN: Headings, Badge, CTAs, 3 Checks */}
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
+            transition={{ duration: 0.4 }}
             className="lg:col-span-5 flex flex-col items-start"
           >
             {/* Pill Badge */}
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F8F5] text-[#00A884] text-xs font-semibold border border-[#D1F2EB] mb-5">
               <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>All-in-One Digital Business Platform</span>
+              <span>Official Meta Cloud API + Zero-Fee QR Coexistence</span>
             </div>
 
-            {/* Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-heading font-extrabold text-[#111827] leading-[1.12] tracking-tight mb-5">
-              Everything You Need to{" "}
-              <span className="text-[#00A884]">Grow Your Business</span> in One Place
+            {/* Headline — Semantic H1 optimized with primary target keywords */}
+            <h1 className="text-4xl sm:text-5xl lg:text-[50px] font-heading font-extrabold text-[#111827] leading-[1.12] tracking-tight mb-5">
+              Official{" "}
+              <span className="text-[#00A884]">WhatsApp Business API</span> &amp; AI CRM Platform
             </h1>
 
             {/* Subtext */}
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed mb-7 max-w-lg font-normal">
-              From WhatsApp API, Website, App, CRM to Digital Marketing, E-commerce and more — Techmine CRM gives you all the tools to automate, engage and scale your business.
+              Send bulk WhatsApp broadcasts, automate 24/7 sales with AI Chatbots &amp; Follow-ups, integrate WhatsApp OTP APIs, and manage multi-agent chats — all inside Techmine CRM.
             </p>
 
             {/* CTA Buttons */}
@@ -138,15 +138,15 @@ export default function HeroSection() {
                 <span className="text-base leading-none">→</span>
               </Link>
 
-              <button
-                type="button"
+              <Link
+                href="/docs"
                 className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm font-semibold transition-all hover:border-slate-300 shadow-xs"
               >
                 <div className="w-4 h-4 rounded-full bg-[#00A884]/15 flex items-center justify-center text-[#00A884]">
                   <Play className="w-2 h-2 fill-current ml-0.5" />
                 </div>
-                <span>Watch Demo</span>
-              </button>
+                <span>Explore API &amp; Demo</span>
+              </Link>
             </div>
 
             {/* 3 Checks Row */}

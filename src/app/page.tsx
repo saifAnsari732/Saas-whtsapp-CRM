@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Navbar from "@/components/landing/Navbar";
@@ -15,6 +16,18 @@ import FinalCTA from "@/components/landing/FinalCTA";
 import Footer from "@/components/landing/Footer";
 import CustomCursor from "@/components/landing/CustomCursor";
 import WhatsAppFloatingButton from "@/components/landing/WhatsAppFloatingButton";
+import { JsonLd } from "@/components/seo/json-ld";
+import { LANDING_FAQS } from "@/lib/seo/config";
+import { buildFaqSchema, buildSoftwareApplicationSchema } from "@/lib/seo/json-ld";
+
+export const metadata: Metadata = {
+  title: "Techmine CRM — Official WhatsApp Business API, AI Chatbot & Bulk Broadcast Platform",
+  description:
+    "Grow your business on WhatsApp with Techmine CRM. Official Meta Cloud API, zero-fee QR Coexistence, 24/7 AI Chatbots, Bulk Broadcasts, Shared Team Inbox & OTP REST API.",
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function LandingPage() {
   let user: { uid: string; email?: string } | null = null;
@@ -32,8 +45,14 @@ export default async function LandingPage() {
     redirect("/dashboard");
   }
 
+  const landingSchemas = [
+    buildSoftwareApplicationSchema(),
+    buildFaqSchema(LANDING_FAQS),
+  ];
+
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#25D366]/30 selection:text-slate-900 relative">
+      <JsonLd data={landingSchemas} />
       <CustomCursor />
       <Navbar />
       <main className="w-full">

@@ -8,6 +8,16 @@ const PUBLIC_PATHS = [
   '/forgot-password',
   '/reset-password',
   '/contact',
+  '/pricing',
+  '/features',
+  '/docs',
+  '/about',
+  '/privacy',
+  '/terms',
+  '/opengraph-image',
+  '/sitemap.xml',
+  '/robots.txt',
+  '/manifest.webmanifest',
   '/join',
 ];
 

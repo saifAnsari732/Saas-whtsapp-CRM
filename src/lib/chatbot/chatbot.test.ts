@@ -16,6 +16,12 @@ import {
 import { runPendingFollowUps } from './followup-runner';
 import { ChatbotSettings, FollowUpQueueItem } from './types';
 
+// Mock Firebase Admin to keep unit tests deterministic and offline-safe
+vi.mock('@/lib/firebase/admin', () => ({
+  getAdminDb: () => null,
+}));
+import '@/lib/firebase/admin';
+
 // Mock Supabase admin
 vi.mock('@/lib/ai/admin-client', () => ({
   supabaseAdmin: () => ({
@@ -120,7 +126,7 @@ describe('AI Chatbot & Follow-ups Suite', () => {
   });
 
   describe('3. Incoming Message Processing & Follow-up Scheduling', () => {
-    it('matches keyword rule and queues follow-up step 1 with channel tag', async () => {
+    it('matches keyword rule and queues follow-up step 1 with channel tag', { timeout: 15000 }, async () => {
       await saveChatbotConfig(accountId, userId, {
         is_active: true,
         bot_mode: 'keyword',

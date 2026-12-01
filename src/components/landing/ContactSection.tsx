@@ -91,7 +91,7 @@ export default function ContactSection() {
               </div>
 
               <a
-                href="https://wa.me/919511450914?text=Hi%20Techmine CRM%20Team%2C%20I%20am%20interested%20in%20WhatsApp%20API%20solutions."
+                href="https://wa.me/919511450914?text=Hi%20Techmine%20CRM%20Team%2C%20I%20am%20interested%20in%20WhatsApp%20API%20solutions."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 w-full py-3 px-5 rounded-2xl bg-white text-[#00A884] font-bold text-sm hover:bg-emerald-50 transition-all flex items-center justify-center gap-2 shadow-sm active:scale-[0.98]"

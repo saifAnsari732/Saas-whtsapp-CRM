@@ -5,12 +5,17 @@ import FAQSection from "@/components/landing/FAQSection";
 import FinalCTA from "@/components/landing/FinalCTA";
 import Footer from "@/components/landing/Footer";
 import WhatsAppFloatingButton from "@/components/landing/WhatsAppFloatingButton";
+import { JsonLd } from "@/components/seo/json-ld";
+import { buildBreadcrumbSchema } from "@/lib/seo/json-ld";
 import { Building2, MapPin, Phone, Mail } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Contact Us — Techmine CRM Official WhatsApp Business API & CRM",
+  title: "Contact Us — WhatsApp Business API Onboarding & CRM Sales",
   description:
-    "Get in touch with Techmine CRM support & sales. Call or WhatsApp +91 9511450914 for WhatsApp API onboarding, custom CRM development, AI chatbots & enterprise solutions.",
+    "Contact Techmine CRM support & sales at +91 9511450914 or support@techmine.online for Official Meta WhatsApp API onboarding, AI chatbots, and enterprise CRM demos.",
+  alternates: {
+    canonical: "/contact",
+  },
 };
 
 const REGIONAL_OFFICES = [
@@ -19,13 +24,19 @@ const REGIONAL_OFFICES = [
     state: "Uttar Pradesh",
     address: "Alambagh, In front of Apollo Hospital, Lucknow, UP",
     phone: "+91 9511450914",
-    email: "support@Techmine CRM.kisandigital.org",
+    email: "support@techmine.online",
   },
 ];
 
 export default function ContactPage() {
+  const breadcrumb = buildBreadcrumbSchema([
+    { name: "Home", path: "/" },
+    { name: "Contact Us", path: "/contact" },
+  ]);
+
   return (
     <div className="min-h-screen bg-white text-slate-900 font-sans selection:bg-[#25D366]/30 selection:text-slate-900">
+      <JsonLd data={breadcrumb} />
       <Navbar />
 
       <main className="pt-24 sm:pt-28">
