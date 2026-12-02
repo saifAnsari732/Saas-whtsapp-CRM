@@ -193,7 +193,7 @@ const DEFAULT_SYSTEM_TEMPLATES: TemplateOption[] = [
 type CodeLang = 'curl' | 'nodejs' | 'python' | 'php';
 
 export function DeveloperHub() {
-  const { canEditSettings } = useAuth();
+  const { canEditSettings, user, accountId } = useAuth();
 
   const getAuthHeaders = useCallback(async () => {
     const headers: Record<string, string> = {
@@ -282,7 +282,37 @@ export function DeveloperHub() {
   const [pingingWhId, setPingingWhId] = useState<string | null>(null);
 
   // Playground & Code Generator state
+  const playKeyStorageKey = useMemo(() => {
+    const scope = accountId || user?.id;
+    return scope ? `techmine_dev_play_key_${scope}` : null;
+  }, [accountId, user?.id]);
+
   const [playApiKey, setPlayApiKey] = useState('');
+  const [copiedPlayKey, setCopiedPlayKey] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !playKeyStorageKey) return;
+    try {
+      const saved = localStorage.getItem(playKeyStorageKey);
+      if (saved) setPlayApiKey(saved);
+    } catch {}
+  }, [playKeyStorageKey]);
+
+  const updatePlayApiKey = useCallback(
+    (next: string) => {
+      setPlayApiKey(next);
+      if (typeof window === 'undefined' || !playKeyStorageKey) return;
+      try {
+        const trimmed = next.trim();
+        if (trimmed) {
+          localStorage.setItem(playKeyStorageKey, trimmed);
+        } else {
+          localStorage.removeItem(playKeyStorageKey);
+        }
+      } catch {}
+    },
+    [playKeyStorageKey],
+  );
   const [playChannel, setPlayChannel] = useState<'auto' | 'cloud_api' | 'coexistence'>('auto');
   const [playTo, setPlayTo] = useState('+919876543210');
   const [playCustomerName, setPlayCustomerName] = useState('Rahul Sharma');
@@ -593,8 +623,8 @@ echo "Response: " . $response . "\\n";`;
         return;
       }
       setRevealedKey(data.plaintext);
-      // Auto-fill into Playground so user can test immediately!
-      setPlayApiKey(data.plaintext);
+      // Auto-fill & persist into Playground so page refresh preserves the active test key!
+      updatePlayApiKey(data.plaintext);
       toast.success('API Key generated! Copy it now — it will only be shown once.');
       void loadAll();
     } catch {
@@ -618,6 +648,9 @@ echo "Response: " . $response . "\\n";`;
         return;
       }
       toast.success(`API key "${key.name}" revoked immediately`);
+      if (key.key_prefix && playApiKey.trim().startsWith(key.key_prefix)) {
+        updatePlayApiKey('');
+      }
       setKeys((prev) =>
         prev.map((k) =>
           k.id === key.id ? { ...k, revoked_at: new Date().toISOString() } : k
@@ -660,6 +693,7 @@ echo "Response: " . $response . "\\n";`;
       setKeys((prev) =>
         prev.map((k) => (k.revoked_at ? k : { ...k, revoked_at: nowIso }))
       );
+      updatePlayApiKey('');
       toast.success(`All ${active.length} active API keys have been revoked immediately.`);
     } catch {
       toast.error('Error revoking keys. Please refresh and retry.');
@@ -949,13 +983,37 @@ echo "Response: " . $response . "\\n";`;
                       </button>
                     )}
                   </div>
-                  <Input
-                    type="password"
-                    placeholder="wacrm_live_..."
-                    value={playApiKey}
-                    onChange={(e) => setPlayApiKey(e.target.value)}
-                    className="font-mono text-xs focus-visible:ring-blue-700"
-                  />
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="password"
+                      placeholder="wacrm_live_..."
+                      value={playApiKey}
+                      onChange={(e) => updatePlayApiKey(e.target.value)}
+                      className="font-mono text-xs focus-visible:ring-blue-700"
+                    />
+                    {playApiKey.trim() && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="shrink-0 h-9 px-2.5 text-xs gap-1.5"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(playApiKey.trim());
+                          setCopiedPlayKey(true);
+                          toast.success('Secret API key copied to clipboard');
+                          setTimeout(() => setCopiedPlayKey(false), 1800);
+                        }}
+                        title="Copy saved Secret API Key"
+                      >
+                        {copiedPlayKey ? (
+                          <Check className="size-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                        {copiedPlayKey ? 'Copied' : 'Copy'}
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

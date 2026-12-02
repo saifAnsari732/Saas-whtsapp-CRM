@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
-import { getAdminDb } from '@/lib/firebase/admin'
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin'
 import { getAccountContext } from '@/lib/firebase/auth-helper'
 import type { TemplateButton, TemplateSampleValues } from '@/types'
 import { sanitizeTemplatePhoneNumber } from '@/lib/whatsapp/phone-utils'
@@ -124,6 +124,17 @@ function extractSampleValues(
   if (bodySample?.length) sv.body = bodySample
   if (headerSample?.length) sv.header = headerSample
   return sv
+}
+
+function toValidUUID(str: string): string {
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+  if (uuidRegex.test(str)) return str
+  const hex = Array.from(new TextEncoder().encode(str))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .padEnd(32, '0')
+    .slice(0, 32)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`
 }
 
 export async function POST(request: Request) {
@@ -287,17 +298,6 @@ export async function POST(request: Request) {
         headerType = headerFormat.toLowerCase()
       }
 
-function toValidUUID(str: string): string {
-  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-  if (uuidRegex.test(str)) return str
-  const hex = Array.from(new TextEncoder().encode(str))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-    .padEnd(32, '0')
-    .slice(0, 32)
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
       const row = {
         account_id: accountId,
         user_id: toValidUUID(user.uid),
@@ -320,77 +320,75 @@ function toValidUUID(str: string): string {
         updated_at: new Date().toISOString(),
       }
 
-      // 1. Dual-write to Firestore
+      // 1. Primary: write to Firestore (`message_templates` + `accounts/{accountId}/templates`)
+      let firestoreSynced = false
       try {
         const docId = `${accountId}_${t.name}_${t.language}`.replace(/[^a-zA-Z0-9_-]/g, '_')
-        await Promise.allSettled([
-          db.collection('message_templates').doc(docId).set({ id: docId, ...row }, { merge: true }),
-          db.collection('accounts').doc(accountId).collection('templates').doc(docId).set({ id: docId, ...row }, { merge: true }),
+        const acctDocRef = db
+          .collection('accounts')
+          .doc(accountId)
+          .collection('templates')
+          .doc(docId)
+        const existingFs = await acctDocRef.get()
+        const fsPayload = cleanForFirestore({ id: docId, ...row })
+        await Promise.all([
+          db.collection('message_templates').doc(docId).set(fsPayload, { merge: true }),
+          acctDocRef.set(fsPayload, { merge: true }),
         ])
-      } catch (fsErr) {
-        console.warn('Firestore template sync write warning:', fsErr)
-      }
-
-      // 2. Write to Supabase with resilient uuid fallback
-      const { data: existing, error: lookupErr } = await supabase
-        .from('message_templates')
-        .select('id')
-        .eq('name', t.name)
-        .eq('language', t.language)
-        .maybeSingle()
-
-      if (lookupErr) {
-        console.error('Lookup error for', t.name, lookupErr)
-      }
-
-      if (existing?.id) {
-        let { error: updErr } = await supabase
-          .from('message_templates')
-          .update(row)
-          .eq('id', existing.id)
-
-        if (updErr) {
-          console.warn('Primary update warning for', t.name, updErr.message)
-          const { user_id, ...rowWithoutUserId } = row
-          const retryRes = await supabase
-            .from('message_templates')
-            .update(rowWithoutUserId)
-            .eq('id', existing.id)
-          updErr = retryRes.error
-        }
-
-        if (updErr) {
-          errors.push({
-            name: t.name,
-            language: t.language,
-            message: updErr.message,
-          })
-        } else {
+        firestoreSynced = true
+        if (existingFs.exists) {
           updated++
-        }
-      } else {
-        let { error: insErr } = await supabase
-          .from('message_templates')
-          .insert(row)
-
-        if (insErr) {
-          console.warn('Primary insert warning for', t.name, insErr.message)
-          const { user_id, ...rowWithoutUserId } = row
-          const retryRes = await supabase
-            .from('message_templates')
-            .insert(rowWithoutUserId)
-          insErr = retryRes.error
-        }
-
-        if (insErr) {
-          errors.push({
-            name: t.name,
-            language: t.language,
-            message: insErr.message,
-          })
         } else {
           inserted++
         }
+      } catch (fsErr) {
+        const msg = fsErr instanceof Error ? fsErr.message : 'Firestore write failed'
+        console.warn('Firestore template sync write warning:', msg)
+        errors.push({ name: t.name, language: t.language, message: msg })
+      }
+
+      // 2. Best-effort mirror to Supabase (do not fail sync if Supabase schema/env is absent)
+      try {
+        const { data: existing } = await supabase
+          .from('message_templates')
+          .select('id')
+          .eq('name', t.name)
+          .eq('language', t.language)
+          .maybeSingle()
+
+        if (existing?.id) {
+          let { error: updErr } = await supabase
+            .from('message_templates')
+            .update(row)
+            .eq('id', existing.id)
+
+          if (updErr) {
+            const { user_id, ...rowWithoutUserId } = row
+            const retryRes = await supabase
+              .from('message_templates')
+              .update(rowWithoutUserId)
+              .eq('id', existing.id)
+            updErr = retryRes.error
+          }
+
+          if (!updErr && !firestoreSynced) updated++
+        } else {
+          let { error: insErr } = await supabase
+            .from('message_templates')
+            .insert(row)
+
+          if (insErr) {
+            const { user_id, ...rowWithoutUserId } = row
+            const retryRes = await supabase
+              .from('message_templates')
+              .insert(rowWithoutUserId)
+            insErr = retryRes.error
+          }
+
+          if (!insErr && !firestoreSynced) inserted++
+        }
+      } catch (sbSyncErr) {
+        console.warn('[whatsapp/templates/sync] Supabase mirror skipped:', sbSyncErr)
       }
     }
 

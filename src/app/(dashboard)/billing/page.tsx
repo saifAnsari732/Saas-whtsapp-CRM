@@ -14,7 +14,7 @@ import {
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, X, Wallet, CreditCard, ExternalLink, Loader2, Sparkles, Shield, MessageSquare, Globe, Bot, BrainCircuit, Search, Workflow, CheckCircle2, Tag, Calendar, Clock, AlertTriangle, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, Info, X, Wallet, CreditCard, ExternalLink, Loader2, Sparkles, Shield, MessageSquare, Globe, Bot, BrainCircuit, Search, Workflow, CheckCircle2, Tag, Calendar, Clock, AlertTriangle, RefreshCw, ShieldCheck } from "lucide-react";
 import { motion } from "framer-motion";
 import { Input } from "@/components/ui/input";
 
@@ -529,48 +529,54 @@ export default function BillingPage() {
         )}
       </div>
 
-      {/* 3. Pricing Plans Section */}
-      <section id="pricing" className="space-y-5 relative">
+      {/* 3. Pricing Plans Section (AiSensy Pure-White Card Architecture) */}
+      <section id="pricing" className="space-y-6 relative font-sans">
         <div className="text-center space-y-3">
-          <h2 className="text-2xl font-black tracking-tight text-slate-900">Simple, transparent pricing</h2>
-          <p className="text-muted-foreground text-sm max-w-xl mx-auto">
-            Choose your plan and billing duration. Save up to <strong className="text-emerald-700">15%</strong> on multi-month plans.
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#F4F9F5] border border-[#E2EFE7] text-[#157A39] text-xs font-semibold">
+            <Sparkles className="w-3.5 h-3.5 text-[#03CF65]" />
+            <span>WhatsApp Business API &amp; Coexistence Plans</span>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#0C1116]">
+            Simple, transparent <span className="text-[#03CF65]">pricing</span>
+          </h2>
+          <p className="text-[#5A6B65] text-sm max-w-xl mx-auto">
+            Choose your plan and billing duration. Save up to <strong className="text-[#157A39]">15%</strong> on multi-month plans.
           </p>
 
-          {/* 4-Tier Duration Selector: 1M (0%), 3M (5%), 6M (10%), 12M (15%) */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            {BILLING_DURATION_OPTIONS.map((opt) => {
-              const isSelected = selectedDuration === opt.months;
-              return (
-                <button
-                  key={opt.months}
-                  type="button"
-                  onClick={() => setSelectedDuration(opt.months)}
-                  className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all border ${
-                    isSelected
-                      ? "bg-blue-800 text-white border-blue-800 shadow-md scale-[1.02]"
-                      : "bg-white text-slate-700 border-slate-200 hover:border-blue-400 hover:bg-blue-50/40"
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  {opt.badge && (
-                    <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                        isSelected
-                          ? "bg-emerald-400 text-slate-950"
-                          : "bg-emerald-100 text-emerald-800"
-                      }`}
-                    >
-                      {opt.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {/* Segmented Duration Selector: 1M (0%), 3M (5%), 6M (10%), 12M (15%) */}
+          <div className="pt-2 flex justify-center">
+            <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-full bg-[#F7F9F8] border border-[#E0E0E0]">
+              {BILLING_DURATION_OPTIONS.map((opt) => {
+                const isSelected = selectedDuration === opt.months;
+                return (
+                  <button
+                    key={opt.months}
+                    type="button"
+                    onClick={() => setSelectedDuration(opt.months)}
+                    className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                      isSelected
+                        ? "bg-white text-[#0C1116] shadow-xs font-bold"
+                        : "text-[#5A6B65] hover:text-[#0C1116]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {opt.badge && (
+                      <span
+                        className={`text-[10px] font-extrabold ${
+                          isSelected ? "text-[#157A39]" : "text-[#047857]"
+                        }`}
+                      >
+                        {opt.badge.toUpperCase()}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4 items-start mt-4 max-w-7xl mx-auto">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5 items-stretch pt-4 max-w-7xl mx-auto">
           {plansData.map((plan, i) => {
             const isCurrentPlan = currentPlan === plan.id && trialStatus === "none";
             const planKey = (plan.id === "all-in-one" ? "allinone" : plan.id) as PurchasablePlan["id"];
@@ -586,125 +592,188 @@ export default function BillingPage() {
                 : null
             );
 
+            const subtitleByPlan: Record<string, string> = {
+              coexistence: "Keep phone WhatsApp + CRM synced",
+              essential: "Get started fast with Official API",
+              growth: "Growth Marketer & API Automation",
+              allinone: "Expert Marketer & Unlimited Scale",
+              "all-in-one": "Expert Marketer & Unlimited Scale",
+            };
+            const isQrOnly = plan.id === "coexistence";
+
             return (
               <motion.div
                 key={plan.id}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.08, duration: 0.3 }}
-                className={`relative flex flex-col h-full rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-1 ${
+                transition={{ delay: i * 0.06, duration: 0.25 }}
+                className={`relative flex flex-col h-full rounded-2xl bg-white p-6 transition-all duration-200 hover:-translate-y-1 ${
                   plan.popular
-                    ? 'bg-white border-2 border-blue-800 shadow-lg lg:scale-[1.02] z-10'
-                    : 'bg-white border border-slate-200 shadow-sm hover:shadow-md'
+                    ? "border-2 border-[#03CF65] shadow-[0_18px_44px_-14px_rgba(3,207,101,0.28)] z-10"
+                    : "border border-[#E2E8F0] shadow-[0_10px_30px_-14px_rgba(0,0,0,0.08)] hover:border-[#03CF65]/60 hover:shadow-[0_18px_36px_-16px_rgba(0,0,0,0.12)]"
                 }`}
               >
-                {/* Header Gradient */}
-                <div className={`p-4 relative bg-gradient-to-br ${plan.gradient} text-white`}>
-                  {plan.popular && (
-                    <div className="absolute top-2 right-2 z-20">
-                      <span className="bg-amber-400 text-slate-950 text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
-                        Most Popular
-                      </span>
-                    </div>
-                  )}
+                {/* Floating ★ MOST POPULAR Badge */}
+                {plan.popular && (
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-20">
+                    <span className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full bg-[#03CF65] text-white text-[10px] font-extrabold uppercase tracking-wider shadow-sm whitespace-nowrap">
+                      ★ Most Popular
+                    </span>
+                  </div>
+                )}
 
-                  <h3 className="text-lg font-bold font-heading text-white pt-1">
-                    {plan.name}
-                  </h3>
+                {/* Title & Subtitle */}
+                <div className="mb-4">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <h3 className="text-[18px] font-bold font-heading text-[#0C1116] tracking-tight">
+                      {plan.name}
+                    </h3>
+                    <Info className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                  </div>
+                  <p className="text-xs font-semibold text-[#157A39]">
+                    {subtitleByPlan[plan.id] || "WhatsApp CRM Plan"}
+                  </p>
+                </div>
 
-                  <div className="flex items-end gap-1.5 mt-2 text-white flex-wrap">
-                    <span className="text-3xl font-black tracking-tight text-white">
+                {/* Price + Duration + GST Summary */}
+                <div className="mb-5">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <span className="text-[30px] font-extrabold tracking-tight text-[#0C1116] leading-none">
                       ₹{Math.round(quote.subtotalRupees).toLocaleString()}
                     </span>
                     {quote.totalDiscountRupees > 0 && (
-                      <span className="text-sm font-bold line-through text-white/70 mb-1">
+                      <span className="text-xs font-bold line-through text-slate-400">
                         ₹{Math.round(quote.grossRupees).toLocaleString()}
                       </span>
                     )}
-                    <span className="text-xs font-medium mb-1 text-white/85">
+                    <span className="text-xs font-medium text-[#6B747C]">
                       / {quote.durationLabel}
                     </span>
                   </div>
 
-                  <div className="mt-1.5 space-y-1 text-[11px] text-white/90 font-medium">
+                  <div className="mt-1.5 space-y-1.5 text-[11px] text-[#6B747C] font-medium">
                     <div>
                       Effective ₹{quote.effectiveMonthlyRupees.toLocaleString()}/mo + 18% GST (₹{Math.round(quote.totalRupees).toLocaleString()} total)
                     </div>
-                    {quote.durationDiscountPercent > 0 && (
-                      <span className="inline-block bg-emerald-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase shadow-sm mr-1">
-                        {quote.durationDiscountPercent}% Duration Save (₹{Math.round(quote.durationDiscountRupees).toLocaleString()})
-                      </span>
-                    )}
-                    {appliedCoupon && quote.couponDiscountRupees > 0 && (
-                      <span className="inline-block bg-amber-400 text-slate-950 text-[10px] font-black px-2 py-0.5 rounded uppercase shadow-sm">
-                        +₹{Math.round(quote.couponDiscountRupees).toLocaleString()} ({appliedCoupon.code})
-                      </span>
-                    )}
+                    <div className="flex flex-wrap gap-1.5">
+                      {quote.durationDiscountPercent > 0 && (
+                        <span className="inline-block bg-[#E3F6E9] text-[#157A39] text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                          {quote.durationDiscountPercent}% SAVE (₹{Math.round(quote.durationDiscountRupees).toLocaleString()})
+                        </span>
+                      )}
+                      {appliedCoupon && quote.couponDiscountRupees > 0 && (
+                        <span className="inline-block bg-amber-100 text-amber-800 text-[10px] font-extrabold px-2 py-0.5 rounded-full">
+                          +₹{Math.round(quote.couponDiscountRupees).toLocaleString()} ({appliedCoupon.code})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                {/* Content */}
-                <div className="p-4 flex-1 flex flex-col bg-white">
-                  {isCurrentPlan && (
-                    <div className="w-full mb-2 py-1 bg-emerald-50 text-emerald-700 text-center text-[11px] font-bold rounded-lg border border-emerald-200">
-                      ✓ Active Current Plan
+                {/* Active Plan Banner + Emerald CTA Button */}
+                {isCurrentPlan && (
+                  <div className="w-full mb-2.5 py-1 bg-[#E3F6E9] text-[#157A39] text-center text-[11px] font-bold rounded-lg border border-[#03CF65]/30">
+                    ✓ Active Current Plan
+                  </div>
+                )}
+
+                <Button
+                  className="w-full h-10 rounded-lg text-xs font-bold bg-[#03CF65] hover:bg-[#02B659] text-white shadow-xs transition-colors mb-5 border-none cursor-pointer"
+                  onClick={() => handleCreateOrder(quote.totalRupees, 'subscription', plan.id)}
+                  disabled={isLoading}
+                >
+                  {processingPlanId === plan.id ? (
+                    <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Processing...</>
+                  ) : isCurrentPlan ? (
+                    `Extend +${quote.durationLabel}`
+                  ) : (
+                    `Select ${quote.durationLabel}`
+                  )}
+                </Button>
+
+                {/* Soft Mint Official Meta Rates Inset Box */}
+                <div className="rounded-xl bg-[#F4F9F5] border border-[#E2EFE7] p-3 mb-5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#5A6B65] mb-2">
+                    <span>{isQrOnly ? "QR COEXISTENCE RATES" : "OFFICIAL META RATES (0% MARKUP)"}</span>
+                    <Info className="w-3 h-3 text-slate-400 shrink-0" />
+                  </div>
+                  {isQrOnly ? (
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex items-center justify-between text-[#444C54]">
+                        <span>WhatsApp Web Sync</span>
+                        <span className="font-bold text-[#0C1116]">₹0 / msg</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[#444C54]">
+                        <span>Group Broadcasts</span>
+                        <span className="font-bold text-[#0C1116]">₹0 / msg</span>
+                      </div>
+                      <p className="pt-1 text-[10px] font-semibold text-[#157A39]">
+                        Zero per-message Meta fees on linked WhatsApp number
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1 text-[11px]">
+                      <div className="flex items-center justify-between text-[#444C54]">
+                        <span>Marketing</span>
+                        <span className="font-bold text-[#0C1116]">₹0.8631</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[#444C54]">
+                        <span>Utility &amp; Auth</span>
+                        <span className="font-bold text-[#0C1116]">₹0.1150</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[#444C54]">
+                        <span>Service</span>
+                        <span className="font-bold text-[#0C1116]">₹0.1150</span>
+                      </div>
+                      <p className="pt-1 text-[10px] font-semibold text-[#157A39]">
+                        First 1,000 Service messages/mo FREE
+                      </p>
                     </div>
                   )}
-                  <Button
-                    className={`w-full h-9 rounded-xl text-xs font-bold transition-all mb-3 ${
-                      plan.popular || isCurrentPlan
-                        ? "bg-blue-800 hover:bg-blue-900 text-white shadow-sm border-none"
-                        : "bg-slate-100 hover:bg-blue-800 hover:text-white text-slate-900 border border-slate-200"
-                    }`}
-                    onClick={() => handleCreateOrder(quote.totalRupees, 'subscription', plan.id)}
-                    disabled={isLoading}
-                  >
-                    {processingPlanId === plan.id ? (
-                      <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Processing...</>
-                    ) : isCurrentPlan ? (
-                      `Extend +${quote.durationLabel}`
-                    ) : (
-                      `Select ${quote.durationLabel}`
-                    )}
-                  </Button>
-                  
-                  <div className="space-y-1.5 flex-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Services Included</div>
-                    {plan.services.map((svc, j) => {
-                      const Icon = svc.icon;
-                      return (
-                        <div key={j} className="flex items-center justify-between py-1 border-b border-slate-100 last:border-0 text-xs">
-                          <div className="flex items-center gap-1.5">
-                            <Icon className={`w-3.5 h-3.5 ${plan.popular ? 'text-[#25D366]' : 'text-slate-400'}`} />
-                            <span className="font-medium text-slate-700 text-xs">{svc.name}</span>
-                          </div>
-                          {svc.included ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-none font-semibold text-[10px] px-1.5 py-0 h-4">
-                              {svc.value}
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="font-normal text-[10px] px-1.5 py-0 h-4 text-slate-400 border-slate-200">
-                              Not included
-                            </Badge>
-                          )}
+                </div>
+
+                {/* Services Included */}
+                <div className="space-y-1.5 mb-5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#5A6B65] mb-1.5">
+                    SERVICES INCLUDED
+                  </div>
+                  {plan.services.map((svc, j) => {
+                    const Icon = svc.icon;
+                    return (
+                      <div key={j} className="flex items-center justify-between py-1 border-b border-slate-100 last:border-0 text-xs">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Icon className="w-3.5 h-3.5 text-[#03CF65] shrink-0" />
+                          <span className="font-medium text-[#444C54] text-xs truncate">{svc.name}</span>
                         </div>
-                      )
-                    })}
-                  </div>
-                  
-                  <div className="mt-4 pt-3 border-t border-slate-100">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Additional Features</div>
-                    <ul className="space-y-1.5">
-                      {plan.features.map((feat, j) => (
-                        <li key={j} className="flex items-start gap-2 text-xs">
-                          <CheckCircle2 className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${plan.popular ? "text-[#25D366]" : "text-[#128C7E]"}`} />
-                          <span className="font-medium leading-tight text-slate-700 text-[11px]">
-                            {feat}
+                        {svc.included ? (
+                          <span className="bg-[#E3F6E9] text-[#157A39] font-bold text-[10px] px-2 py-0.5 rounded-full shrink-0">
+                            {svc.value}
                           </span>
-                        </li>
-                      ))}
-                    </ul>
+                        ) : (
+                          <span className="font-normal text-[10px] text-slate-400 shrink-0">
+                            Not included
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Additional Features */}
+                <div className="mt-auto pt-3 border-t border-slate-100">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#5A6B65] mb-2">
+                    FEATURES
                   </div>
+                  <ul className="space-y-2">
+                    {plan.features.map((feat, j) => (
+                      <li key={j} className="flex items-start gap-2 text-xs">
+                        <Check className="h-3.5 w-3.5 text-[#03CF65] stroke-[3] shrink-0 mt-0.5" />
+                        <span className="font-medium leading-snug text-[#444C54] text-[11px]">
+                          {feat}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </motion.div>
             );

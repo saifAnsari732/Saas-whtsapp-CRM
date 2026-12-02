@@ -34,11 +34,13 @@ export default function SettingsPage() {
 function SettingsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { defaultCurrency } = useAuth();
+  const { defaultCurrency, isSuperAdmin } = useAuth();
   const { mode } = useTheme();
   const t = useTranslations('Settings');
 
   const section = resolveSection(searchParams.get('tab'));
+  const effectiveSection: SettingsSection =
+    !isSuperAdmin && section === 'members' ? 'overview' : section;
 
   const go = (next: SettingsSection) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -80,8 +82,13 @@ function SettingsPageInner() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[236px_minmax(0,1fr)] lg:items-start">
-        <SettingsRail active={section} onSelect={go} hints={hints} />
-        <div className="min-w-0">{panel[section]}</div>
+        <SettingsRail
+          active={effectiveSection}
+          onSelect={go}
+          hints={hints}
+          hiddenSections={isSuperAdmin ? undefined : ['members']}
+        />
+        <div className="min-w-0">{panel[effectiveSection]}</div>
       </div>
     </div>
   );

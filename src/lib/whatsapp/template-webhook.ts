@@ -28,6 +28,7 @@
  */
 
 import type { SupabaseClient } from '@/lib/supabase'
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin'
 import { normalizeStatus } from './template-status-normalize'
 
 const TEMPLATE_WEBHOOK_FIELDS = new Set([
@@ -101,6 +102,76 @@ export async function handleTemplateWebhookChange(
   }
 }
 
+/**
+ * Mirror template webhook updates into Firestore (`message_templates` and
+ * `accounts/{accountId}/templates`). Best-effort: swallows errors so test stubs
+ * without Firebase or transient network hiccups do not abort webhook handling.
+ */
+async function updateFirestoreTemplates(
+  metaTemplateId: string,
+  templateName: string | undefined,
+  fields: Record<string, unknown>,
+): Promise<number> {
+  if (process.env.VITEST && !process.env.FIREBASE_SERVICE_ACCOUNT) {
+    return 0
+  }
+  try {
+    const db = getAdminDb()
+    if (!db || typeof db.collection !== 'function') return 0
+
+    let snap = await db
+      .collection('message_templates')
+      .where('meta_template_id', '==', metaTemplateId)
+      .get()
+
+    if (snap.empty && /^\d+$/.test(metaTemplateId)) {
+      snap = await db
+        .collection('message_templates')
+        .where('meta_template_id', '==', Number(metaTemplateId))
+        .get()
+    }
+
+    if (snap.empty && templateName) {
+      snap = await db
+        .collection('message_templates')
+        .where('name', '==', templateName)
+        .get()
+    }
+
+    if (snap.empty) return 0
+
+    const cleaned = cleanForFirestore({
+      ...fields,
+      updated_at: new Date().toISOString(),
+    })
+
+    const writes: Promise<unknown>[] = []
+    for (const doc of snap.docs) {
+      const data = doc.data() || {}
+      const accountId = data.account_id || data.accountId
+      writes.push(
+        db.collection('message_templates').doc(doc.id).set(cleaned, { merge: true }),
+      )
+      if (accountId) {
+        writes.push(
+          db
+            .collection('accounts')
+            .doc(String(accountId))
+            .collection('templates')
+            .doc(doc.id)
+            .set(cleaned, { merge: true }),
+        )
+      }
+    }
+
+    await Promise.allSettled(writes)
+    return snap.size
+  } catch (fsErr) {
+    console.warn('[template-webhook] Firestore update warning:', fsErr)
+    return 0
+  }
+}
+
 async function handleStatusUpdate(
   value: TemplateStatusUpdateValue,
   supabase: SupabaseClient,
@@ -130,21 +201,37 @@ async function handleStatusUpdate(
     submission_error: null,
   }
 
-  const { data, error } = await supabase
-    .from('message_templates')
-    .update(update)
-    .eq('meta_template_id', metaTemplateId)
-    .select('id')
+  // 1. Primary: update Firestore templates
+  const firestoreUpdated = await updateFirestoreTemplates(
+    metaTemplateId,
+    value.message_template_name,
+    update,
+  )
 
-  if (error) {
-    console.error(
-      '[template-webhook] status update failed for meta_template_id',
-      metaTemplateId,
-      error.message,
-    )
-    return
+  // 2. Best-effort: mirror to Supabase
+  let sbData: { id: string }[] | null = null
+  try {
+    const { data, error } = await supabase
+      .from('message_templates')
+      .update(update)
+      .eq('meta_template_id', metaTemplateId)
+      .select('id')
+
+    if (error) {
+      console.error(
+        '[template-webhook] status update failed for meta_template_id',
+        metaTemplateId,
+        error.message,
+      )
+    } else {
+      sbData = data
+    }
+  } catch (sbErr) {
+    console.warn('[template-webhook] Supabase status update skipped:', sbErr)
   }
-  if (!data || data.length === 0) {
+
+  const sbCount = sbData?.length ?? 0
+  if (sbCount === 0 && firestoreUpdated === 0) {
     console.warn(
       '[template-webhook] status update received for unknown template:',
       metaTemplateId,
@@ -152,9 +239,9 @@ async function handleStatusUpdate(
     )
     return
   }
-  if (data.length > 1) {
+  if (sbCount > 1) {
     console.warn(
-      `[template-webhook] status update matched ${data.length} rows for meta_template_id ${metaTemplateId} — investigate.`,
+      `[template-webhook] status update matched ${sbCount} rows for meta_template_id ${metaTemplateId} — investigate.`,
     )
   }
 }
@@ -181,17 +268,29 @@ async function handleQualityUpdate(
       ? (raw.toUpperCase() as 'GREEN' | 'YELLOW' | 'RED')
       : null
 
-  const { error } = await supabase
-    .from('message_templates')
-    .update({ quality_score: score })
-    .eq('meta_template_id', metaTemplateId)
+  // 1. Primary: update Firestore templates
+  await updateFirestoreTemplates(
+    metaTemplateId,
+    value.message_template_name,
+    { quality_score: score },
+  )
 
-  if (error) {
-    console.error(
-      '[template-webhook] quality update failed for meta_template_id',
-      metaTemplateId,
-      error.message,
-    )
+  // 2. Best-effort: mirror to Supabase
+  try {
+    const { error } = await supabase
+      .from('message_templates')
+      .update({ quality_score: score })
+      .eq('meta_template_id', metaTemplateId)
+
+    if (error) {
+      console.error(
+        '[template-webhook] quality update failed for meta_template_id',
+        metaTemplateId,
+        error.message,
+      )
+    }
+  } catch (sbErr) {
+    console.warn('[template-webhook] Supabase quality update skipped:', sbErr)
   }
 }
 

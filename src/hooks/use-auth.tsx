@@ -276,11 +276,94 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [fetchProfile]);
 
+  const deviceKickTriggeredRef = useRef(false);
+
+  // Enforce maximum 2 active devices per account: if this browser's deviceId was
+  // evicted by a newer login on another device, force-logout immediately.
+  useEffect(() => {
+    if (!user?.uid || typeof window === "undefined") return;
+    const path = window.location.pathname;
+    if (path === "/login" || path === "/signup" || path === "/forgot-password") return;
+
+    let cancelled = false;
+
+    const verifyActiveDevice = async () => {
+      if (cancelled || deviceKickTriggeredRef.current) return;
+      try {
+        const auth = getClientAuth();
+        const currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        let deviceId = localStorage.getItem("techmine_device_id") || "";
+        if (!deviceId) {
+          const cookieMatch = document.cookie.match(/(?:^|;\s*)__device_id=([^;]+)/);
+          if (cookieMatch?.[1]) {
+            deviceId = decodeURIComponent(cookieMatch[1]);
+            localStorage.setItem("techmine_device_id", deviceId);
+          }
+        }
+
+        const idToken = await currentUser.getIdToken();
+        const res = await fetch(
+          `/api/auth/session?deviceId=${encodeURIComponent(deviceId)}`,
+          {
+            method: "GET",
+            headers: { Authorization: `Bearer ${idToken}` },
+            cache: "no-store",
+          },
+        );
+
+        if (res.status === 401 && !cancelled) {
+          const data = await res.json().catch(() => null);
+          if (data?.reason === "device_limit_exceeded" && !deviceKickTriggeredRef.current) {
+            deviceKickTriggeredRef.current = true;
+            try {
+              await firebaseSignOut(auth);
+            } catch {}
+            try {
+              document.cookie = "__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+              document.cookie = "__device_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+              document.cookie = "cf_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+              localStorage.removeItem("techmine_device_id");
+              sessionStorage.clear();
+            } catch {}
+            window.location.href = "/login?reason=device_limit";
+          }
+        }
+      } catch {
+        // Ignore transient network glitches so active users aren't disconnected offline
+      }
+    };
+
+    void verifyActiveDevice();
+    const interval = setInterval(verifyActiveDevice, 60_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void verifyActiveDevice();
+      }
+    };
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    window.addEventListener("focus", verifyActiveDevice);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      window.removeEventListener("focus", verifyActiveDevice);
+    };
+  }, [user?.uid]);
+
   const signOut = useCallback(async () => {
     try {
       const auth = getClientAuth();
+      const deviceId =
+        typeof window !== "undefined"
+          ? localStorage.getItem("techmine_device_id") || ""
+          : "";
       await firebaseSignOut(auth);
-      await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
+      await fetch(`/api/auth/session?deviceId=${encodeURIComponent(deviceId)}`, {
+        method: "DELETE",
+      }).catch(() => {});
     } catch {}
     setUser(null);
     setProfile(null);
@@ -288,6 +371,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       try {
         document.cookie = "__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        document.cookie = "__device_id=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         document.cookie = "cf_access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
         localStorage.clear();
         sessionStorage.clear();

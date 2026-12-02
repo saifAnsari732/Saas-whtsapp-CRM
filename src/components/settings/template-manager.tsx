@@ -200,9 +200,38 @@ export function TemplateManager() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, user?.id, accountId]);
 
-  async function fetchTemplates(_userId?: string, accId?: string) {
+  const hasPendingTemplate = useMemo(
+    () => templates.some((tmpl) => (tmpl.status || '').toUpperCase() === 'PENDING'),
+    [templates],
+  );
+
+  // Automatically poll Meta every 15s while any template is PENDING so status
+  // flips to APPROVED / REJECTED without requiring a manual "Sync from Meta" click.
+  useEffect(() => {
+    if (!user || !hasPendingTemplate || syncing) return;
+
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const res = await fetch('/api/whatsapp/templates/sync', { method: 'POST' });
+        if (!res.ok || cancelled) return;
+        await fetchTemplates(user.id, accountId || undefined, true);
+      } catch {
+        // Silent background poll — manual "Sync from Meta" surfaces errors explicitly.
+      }
+    };
+
+    const timer = setInterval(poll, 15_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, accountId, hasPendingTemplate, syncing]);
+
+  async function fetchTemplates(_userId?: string, accId?: string, silent = false) {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetch('/api/whatsapp/templates');
       const result = await res.json();
       if (res.ok && Array.isArray(result.templates) && result.templates.length > 0) {
@@ -218,7 +247,7 @@ export function TemplateManager() {
     } catch (err) {
       console.error('Failed to fetch templates:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }
 

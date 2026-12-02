@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/hooks/use-auth';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -689,11 +690,14 @@ export default function AdminPage() {
                       </TableRow>
                     ) : (
                       filteredUsers.map((u) => (
-                        <TableRow key={u.id}>
+                        <TableRow key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/40 transition-colors">
                           <TableCell>
-                            <div className="flex items-center gap-2">
+                            <Link
+                              href={`/admin/clients/${encodeURIComponent(u.user_id || u.id)}`}
+                              className="flex items-center gap-2 group"
+                            >
                               <div>
-                                <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                <p className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-800 dark:group-hover:text-blue-400 transition-colors flex items-center gap-1.5">
                                   {u.full_name}
                                   {u.is_admin && (
                                     <Badge className="bg-blue-100 text-blue-800 text-[10px]">Admin</Badge>
@@ -701,7 +705,7 @@ export default function AdminPage() {
                                 </p>
                                 <p className="text-[11px] text-slate-500">{u.email}</p>
                               </div>
-                            </div>
+                            </Link>
                           </TableCell>
                           <TableCell>
                             <p className="text-xs font-semibold capitalize text-slate-800 dark:text-slate-200">
@@ -749,15 +753,16 @@ export default function AdminPage() {
                             </p>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setSelectedUser(u)}
-                              className="h-8 rounded-lg text-xs font-semibold cursor-pointer gap-1.5"
-                            >
-                              <SlidersHorizontal className="h-3.5 w-3.5" />
-                              Manage
-                            </Button>
+                            <Link href={`/admin/clients/${encodeURIComponent(u.user_id || u.id)}`}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 rounded-lg text-xs font-semibold cursor-pointer gap-1.5 hover:border-blue-800 hover:text-blue-800"
+                              >
+                                <SlidersHorizontal className="h-3.5 w-3.5" />
+                                View Details
+                              </Button>
+                            </Link>
                           </TableCell>
                         </TableRow>
                       ))

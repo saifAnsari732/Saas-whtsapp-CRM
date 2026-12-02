@@ -36,7 +36,7 @@ export function SettingsOverview({
 }: {
   onSelect: (section: SettingsSection) => void;
 }) {
-  const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers } =
+  const { user, profile, accountId, accountRole, defaultCurrency, canManageMembers, isSuperAdmin } =
     useAuth();
   const { mode, theme } = useTheme();
   const t = useTranslations('Settings.overview');
@@ -72,8 +72,10 @@ export function SettingsOverview({
       try {
         const [membersRes, invitesRes, templatesTotal, templatesPending, tagsRes, fieldsRes] =
           await Promise.allSettled([
-            fetch('/api/account/members', { cache: 'no-store' }).then((r) => r.json()),
-            canManageMembers
+            isSuperAdmin
+              ? fetch('/api/account/members', { cache: 'no-store' }).then((r) => r.json())
+              : Promise.resolve(null),
+            isSuperAdmin && canManageMembers
               ? fetch('/api/account/invitations', { cache: 'no-store' }).then((r) =>
                   r.json(),
                 )
@@ -164,7 +166,7 @@ export function SettingsOverview({
       cancelled = true;
       clearTimeout(safetyTimer);
     };
-  }, [user?.id, accountId, canManageMembers]);
+  }, [user?.id, accountId, canManageMembers, isSuperAdmin]);
 
   const displayName = profile?.full_name || profile?.email || t('yourAccount');
   const initial = (profile?.full_name || profile?.email || 'U').charAt(0).toUpperCase();

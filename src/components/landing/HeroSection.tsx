@@ -95,9 +95,9 @@ export default function HeroSection() {
   ];
 
   return (
-    <section className="relative pt-20 pb-8 sm:pt-24 sm:pb-10 overflow-hidden bg-gradient-to-b from-[#eafaf1]/70 via-[#f4fbf7]/40 to-white">
+    <section className="relative pt-20 pb-8 sm:pt-24 sm:pb-12 overflow-hidden bg-[linear-gradient(160deg,_rgba(217,253,205,0.45)_0%,_rgba(244,249,245,0.8)_45%,_#ffffff_100%)]">
       {/* Background Soft Glow */}
-      <div className="absolute top-0 right-1/4 w-[600px] h-[500px] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#00A884]/15 via-transparent to-transparent pointer-events-none -z-10" />
+      <div className="absolute top-0 right-1/4 w-[620px] h-[520px] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#03CF65]/20 via-transparent to-transparent pointer-events-none -z-10" />
 
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10">
         
@@ -112,15 +112,18 @@ export default function HeroSection() {
             className="lg:col-span-5 flex flex-col items-start"
           >
             {/* Pill Badge */}
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E8F8F5] text-[#00A884] text-xs font-semibold border border-[#D1F2EB] mb-5">
-              <Zap className="w-3.5 h-3.5 fill-current" />
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E3F6E9] text-[#047857] text-xs font-bold border border-[#03CF65]/25 mb-5 shadow-2xs">
+              <Zap className="w-3.5 h-3.5 text-[#03CF65] fill-current" />
               <span>Official Meta Cloud API + Zero-Fee QR Coexistence</span>
             </div>
 
             {/* Headline — Semantic H1 optimized with primary target keywords */}
-            <h1 className="text-4xl sm:text-5xl lg:text-[50px] font-heading font-extrabold text-[#111827] leading-[1.12] tracking-tight mb-5">
+            <h1 className="text-4xl sm:text-5xl lg:text-[50px] font-heading font-extrabold text-[#0B1F14] leading-[1.12] tracking-tight mb-5">
               Official{" "}
-              <span className="text-[#00A884]">WhatsApp Business API</span> &amp; AI CRM Platform
+              <span className="inline-block px-2 py-0.5 rounded-xl bg-[#E3F6E9] text-[#047857]">
+                WhatsApp Business API
+              </span>{" "}
+              &amp; AI CRM Platform
             </h1>
 
             {/* Subtext */}
@@ -132,17 +135,17 @@ export default function HeroSection() {
             <div className="flex flex-wrap items-center gap-3.5 mb-7 w-full sm:w-auto">
               <Link
                 href="/signup"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#00A884] hover:bg-[#008f70] text-white font-semibold text-sm transition-all shadow-sm shadow-[#00A884]/30 hover:-translate-y-0.5"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-full bg-[#03CF65] hover:bg-[#02B659] text-[#0B1F14] font-extrabold text-sm transition-all shadow-md shadow-[#03CF65]/30 hover:-translate-y-0.5"
               >
-                <span>Get Started Free</span>
+                <span>Start for FREE</span>
                 <span className="text-base leading-none">→</span>
               </Link>
 
               <Link
                 href="/docs"
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 text-sm font-semibold transition-all hover:border-slate-300 shadow-xs"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-full bg-white hover:bg-[#F4F9F5] text-[#0B1F14] border border-slate-200 text-sm font-bold transition-all hover:border-[#03CF65]/50 shadow-xs"
               >
-                <div className="w-4 h-4 rounded-full bg-[#00A884]/15 flex items-center justify-center text-[#00A884]">
+                <div className="w-4 h-4 rounded-full bg-[#E3F6E9] flex items-center justify-center text-[#047857]">
                   <Play className="w-2 h-2 fill-current ml-0.5" />
                 </div>
                 <span>Explore API &amp; Demo</span>
