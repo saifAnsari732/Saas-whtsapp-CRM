@@ -86,8 +86,8 @@ beforeEach(() => {
     role: 'user',
     accountId: 'acc_user_1',
   });
-  mockUserDocs.set('root_uid_2', {
-    uid: 'root_uid_2',
+  mockUserDocs.set('non_admin_with_role_uid', {
+    uid: 'non_admin_with_role_uid',
     email: 'kisandeveloper2@gmail.com',
     role: 'admin',
     accountId: 'acc_root_2',
@@ -248,18 +248,28 @@ describe('Techmine Admin Deep Security Suite', () => {
     expect((await postAdminCoupons(badDiscountReq)).status).toBe(400);
   });
 
-  it('7. protects root superadmins and prevents self-block / self-demote', async () => {
+  it('7. denies non-root accounts even with DB role=admin and prevents self-block / self-demote for root superadmin', async () => {
+    mockGetFirebaseUser.mockResolvedValue({
+      uid: 'non_admin_with_role_uid',
+      email: 'kisandeveloper2@gmail.com',
+    });
+
+    const deniedReq = new Request('https://www.techmine.online/api/admin/stats', {
+      headers: { 'x-forwarded-for': '198.51.100.7' },
+    });
+    expect((await getAdminStats(deniedReq)).status).toBe(403);
+
     mockGetFirebaseUser.mockResolvedValue({
       uid: 'admin_uid_1',
       email: 'ansarisaifuddin732@gmail.com',
     });
 
-    const blockOtherRootReq = new Request('https://www.techmine.online/api/admin/users', {
+    const selfBlockReq = new Request('https://www.techmine.online/api/admin/users', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.7' },
-      body: JSON.stringify({ user_id: 'root_uid_2', action: 'block' }),
+      body: JSON.stringify({ user_id: 'admin_uid_1', action: 'block' }),
     });
-    expect((await patchAdminUsers(blockOtherRootReq)).status).toBe(403);
+    expect((await patchAdminUsers(selfBlockReq)).status).toBe(403);
 
     const selfDemoteReq = new Request('https://www.techmine.online/api/admin/users', {
       method: 'PATCH',

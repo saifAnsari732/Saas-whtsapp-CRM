@@ -150,18 +150,9 @@ export async function getCurrentAccount(req?: Request | any): Promise<AccountCon
   let accountId = profileData?.accountId || profileData?.account_id;
   let accountRole = profileData?.accountRole || profileData?.account_role;
 
-  // Check if user is configured as platform superadmin
-  const adminEmails = [
-    'ansarisaifuddin732@gmail.com',
-    'kisandeveloper2@gmail.com',
-    ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()) : [])
-  ];
-  const userEmail = email || profileData?.email || '';
-  const isSuperAdmin = Boolean(
-    profileData?.role === 'admin' ||
-    profileData?.role === 'superadmin' ||
-    (userEmail && adminEmails.includes(userEmail.toLowerCase()))
-  );
+  // Strictly restrict platform superadmin power to ansarisaifuddin732@gmail.com
+  const userEmail = (email || profileData?.email || '').trim().toLowerCase();
+  const isSuperAdmin = userEmail === 'ansarisaifuddin732@gmail.com';
 
   // In test environment, keep strict verification semantics for unit tests
   if (process.env.NODE_ENV === 'test') {

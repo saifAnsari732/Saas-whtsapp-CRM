@@ -6,17 +6,10 @@ import { checkRateLimit } from '@/lib/rate-limit';
 
 export const ROOT_ADMIN_EMAILS = [
   'ansarisaifuddin732@gmail.com',
-  'kisandeveloper2@gmail.com',
 ] as const;
 
 export function getAdminEmails(): string[] {
-  const fromServerEnv = process.env.ADMIN_EMAILS
-    ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
-    : [];
-  const fromPublicEnv = process.env.NEXT_PUBLIC_ADMIN_EMAILS
-    ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
-    : [];
-  return Array.from(new Set([...ROOT_ADMIN_EMAILS, ...fromServerEnv, ...fromPublicEnv]));
+  return [...ROOT_ADMIN_EMAILS];
 }
 
 export function isRootAdminEmail(email?: string | null): boolean {
@@ -27,11 +20,10 @@ export function isRootAdminEmail(email?: string | null): boolean {
 
 export function isPlatformAdmin(
   email?: string | null,
-  role?: string | null
+  _role?: string | null
 ): boolean {
-  if (role === 'admin' || role === 'superadmin') return true;
-  if (email && getAdminEmails().includes(email.trim().toLowerCase())) return true;
-  return false;
+  if (!email) return false;
+  return isRootAdminEmail(email);
 }
 
 export function adminJson(body: unknown, status = 200): NextResponse {

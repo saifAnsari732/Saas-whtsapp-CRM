@@ -162,8 +162,8 @@ export function SuperAdminTab() {
     );
   }
 
-  // Quick fallback if non-admin renders it despite tab hiding
-  if (!user || (user.email !== 'kisandeveloper2@gmail.com' && !users.length)) {
+  // Strict SuperAdmin fallback check
+  if (!user || user.email?.trim().toLowerCase() !== 'ansarisaifuddin732@gmail.com') {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center">
         <ShieldAlert className="size-12 text-red-500 mb-4" />

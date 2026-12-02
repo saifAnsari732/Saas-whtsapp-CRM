@@ -122,11 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Quiet fallback when client Firestore rules are in default/pending state
       }
 
-      const adminEmails = [
-        'ansarisaifuddin732@gmail.com',
-        'kisandeveloper2@gmail.com',
-        ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()) : [])
-      ];
+      const adminEmails = ['ansarisaifuddin732@gmail.com'];
 
       if (userSnap && userSnap.exists && userSnap.exists()) {
         const data = userSnap.data();
@@ -164,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           full_name: data.full_name || data.fullName || currentUser?.displayName || null,
           email,
           avatar_url: cleanAvatar,
-          role: data.role || (isSuperAdminEmail ? "admin" : "user"),
+          role: isSuperAdminEmail ? "admin" : "user",
           beta_features: data.beta_features || [],
           account_id: accId || null,
           account_role: accountRole,
@@ -387,16 +383,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const derived = useMemo(() => {
     const role = profile?.account_role ?? null;
-    const adminEmails = [
-      'ansarisaifuddin732@gmail.com',
-      'kisandeveloper2@gmail.com',
-      ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map(e => e.trim().toLowerCase()) : [])
-    ];
-    const isSuperAdmin = Boolean(
-      profile?.role === 'admin' ||
-      profile?.role === 'superadmin' ||
-      (user?.email && adminEmails.includes(user.email.toLowerCase())) ||
-      (profile?.email && adminEmails.includes(profile.email.toLowerCase()))
+    const isSuperAdmin = [user?.email, profile?.email].some(
+      (e) => String(e || '').trim().toLowerCase() === 'ansarisaifuddin732@gmail.com'
     );
 
     const effectiveRole: AccountRole = isSuperAdmin ? "owner" : (role ?? "owner");

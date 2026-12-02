@@ -21,25 +21,11 @@ export async function verifyAccountSubscription(
   try {
     const db = getAdminDb();
 
-    // 1. Check Super Admin status from Firestore user doc / ADMIN_EMAILS
-    const ADMIN_EMAILS = [
-      "ansarisaifuddin732@gmail.com",
-      "kisandeveloper2@gmail.com",
-      ...(process.env.ADMIN_EMAILS
-        ? process.env.ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase())
-        : []),
-      ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS
-        ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(",").map((e) => e.trim().toLowerCase())
-        : []),
-    ];
-
+    // 1. Strictly grant Super Admin status only to ansarisaifuddin732@gmail.com
     const userDoc = await db.collection("users").doc(userId).get();
     const userData = userDoc.data();
-    const isSuperAdmin = Boolean(
-      userData?.role === "admin" ||
-        userData?.role === "superadmin" ||
-        (userData?.email && ADMIN_EMAILS.includes(String(userData.email).toLowerCase()))
-    );
+    const isSuperAdmin =
+      String(userData?.email || "").trim().toLowerCase() === "ansarisaifuddin732@gmail.com";
 
     if (isSuperAdmin) {
       return { isActive: true, status: "active", isSuperAdmin: true, daysRemaining: 365, expiresAt: null };
