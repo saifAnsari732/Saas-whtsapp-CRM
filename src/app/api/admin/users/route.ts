@@ -1,25 +1,27 @@
-import { NextResponse } from 'next/server';
-import { getAdminDb } from '@/lib/firebase/admin';
-import { getFirebaseUser } from '@/lib/firebase/auth-helper';
 import { FieldValue } from 'firebase-admin/firestore';
+import {
+  requirePlatformAdmin,
+  isPlatformAdmin,
+  isRootAdminEmail,
+  logAdminAction,
+  adminJson,
+} from '@/lib/auth/admin-guard';
+import { isValidFirestoreDocId } from '@/lib/security/sanitize';
 import {
   evaluateSubscriptionLifecycle,
   resolveBillingDuration,
   generateInvoiceNumber,
 } from '@/lib/billing/pricing-engine';
 
-const ADMIN_EMAILS = [
-  'ansarisaifuddin732@gmail.com',
-  'kisandeveloper2@gmail.com',
-  ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-  ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-];
-
-function checkIsAdmin(userEmail: string | undefined | null, profileRole: string | undefined | null): boolean {
-  if (profileRole === 'admin' || profileRole === 'superadmin') return true;
-  if (userEmail && ADMIN_EMAILS.includes(userEmail.toLowerCase())) return true;
-  return false;
-}
+const ALLOWED_ACTIONS = new Set([
+  'block',
+  'unblock',
+  'extend_trial',
+  'change_plan',
+  'force_bypass',
+  'toggle_role',
+  'grant_wallet_credit',
+]);
 
 function toIsoSafe(val: any): string {
   if (!val) return new Date().toISOString();
@@ -31,16 +33,9 @@ function toIsoSafe(val: any): string {
 
 export async function GET(request: Request) {
   try {
-    const user = await getFirebaseUser(request as any);
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-    const db = getAdminDb();
-    const userDoc = await db.collection('users').doc(user.uid).get();
-    const profile = userDoc.exists ? userDoc.data() : null;
-
-    if (!checkIsAdmin(user.email || profile?.email, profile?.role)) {
-      return NextResponse.json({ error: 'Forbidden: Platform Admin access required' }, { status: 403 });
-    }
+    const auth = await requirePlatformAdmin(request);
+    if (!auth.ok) return auth.response;
+    const { db } = auth;
 
     const usersSnap = await db.collection('users').get();
     const now = new Date();
@@ -48,14 +43,14 @@ export async function GET(request: Request) {
     const formattedUsers = await Promise.all(
       usersSnap.docs.map(async (docSnap) => {
         const u = docSnap.data();
-        const isAdmin = checkIsAdmin(u.email, u.role);
+        const isAdmin = isPlatformAdmin(u.email, u.role);
 
         let accData: any = null;
         let walletBalance = 0;
         let invoices: any[] = [];
         let totalPaid = 0;
 
-        if (u.accountId) {
+        if (u.accountId && isValidFirestoreDocId(u.accountId)) {
           const [accDoc, walletDoc, ordersSnap] = await Promise.all([
             db.collection('accounts').doc(u.accountId).get().catch(() => null),
             db.collection('accounts').doc(u.accountId).collection('wallet').doc('data').get().catch(() => null),
@@ -126,7 +121,7 @@ export async function GET(request: Request) {
         const lifecycle = evaluateSubscriptionLifecycle(accData, now);
 
         // Auto-sync expired accounts to Firestore if date has passed
-        if (u.accountId && lifecycle.needsDbExpirySync) {
+        if (u.accountId && isValidFirestoreDocId(u.accountId) && lifecycle.needsDbExpirySync) {
           db.collection('accounts')
             .doc(u.accountId)
             .update({ subscriptionStatus: 'expired', subscription_status: 'expired' })
@@ -160,40 +155,54 @@ export async function GET(request: Request) {
       })
     );
 
-    return NextResponse.json(formattedUsers);
+    return adminJson(formattedUsers);
   } catch (error) {
     console.error('Error fetching admin users:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return adminJson({ error: 'Internal Server Error' }, 500);
   }
 }
 
 export async function PATCH(request: Request) {
   try {
-    const user = await getFirebaseUser(request as any);
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const auth = await requirePlatformAdmin(request, { isMutation: true });
+    if (!auth.ok) return auth.response;
+    const { db, admin } = auth;
 
-    const db = getAdminDb();
-    const userDoc = await db.collection('users').doc(user.uid).get();
-    const profile = userDoc.exists ? userDoc.data() : null;
-
-    if (!checkIsAdmin(user.email || profile?.email, profile?.role)) {
-      return NextResponse.json({ error: 'Forbidden: Platform Admin access required' }, { status: 403 });
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+      return adminJson({ error: 'Invalid request payload' }, 400);
     }
 
-    const { user_id, action, plan_id, days, duration_months } = await request.json();
-    if (!user_id || !action) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    const { user_id, action, plan_id, days, duration_months } = body as Record<string, any>;
+
+    if (!user_id || !action || !isValidFirestoreDocId(user_id)) {
+      return adminJson({ error: 'Invalid or missing user_id / action' }, 400);
+    }
+
+    if (typeof action !== 'string' || !ALLOWED_ACTIONS.has(action)) {
+      return adminJson({ error: 'Unsupported admin action' }, 400);
     }
 
     const targetUserDoc = await db.collection('users').doc(user_id).get();
     if (!targetUserDoc.exists) {
-      return NextResponse.json({ error: 'User profile not found' }, { status: 404 });
+      return adminJson({ error: 'User profile not found' }, 404);
     }
 
     const targetProfile = targetUserDoc.data();
     const accountId = targetProfile?.accountId;
-    if (!accountId) {
-      return NextResponse.json({ error: 'User account not found' }, { status: 404 });
+    if (!accountId || !isValidFirestoreDocId(accountId)) {
+      return adminJson({ error: 'User account not found' }, 404);
+    }
+
+    // Protect root superadmins and prevent self-lockout on destructive actions
+    if (
+      (action === 'block' || action === 'toggle_role') &&
+      (isRootAdminEmail(targetProfile?.email) || user_id === admin.uid)
+    ) {
+      return adminJson(
+        { error: 'Forbidden: Cannot modify root superadmin or self' },
+        403
+      );
     }
 
     const accountRef = db.collection('accounts').doc(accountId);
@@ -211,7 +220,10 @@ export async function PATCH(request: Request) {
         updatedAt: FieldValue.serverTimestamp(),
       });
     } else if (action === 'extend_trial') {
-      const daysToAdd = Number(days) || 5;
+      const daysToAdd = Number(days ?? 5);
+      if (!Number.isFinite(daysToAdd) || !Number.isInteger(daysToAdd) || daysToAdd < 1 || daysToAdd > 3650) {
+        return adminJson({ error: 'Invalid trial days (must be 1..3650)' }, 400);
+      }
       const accDoc = await accountRef.get();
       const accData = accDoc.data();
       const rawExpiry = accData?.trialEndsAt || accData?.trial_ends_at;
@@ -228,7 +240,10 @@ export async function PATCH(request: Request) {
       });
     } else if (action === 'change_plan' || action === 'force_bypass') {
       const resolvedDur = resolveBillingDuration(duration_months || 1);
-      const durationDays = Number(days) || resolvedDur?.days || 30;
+      const durationDays = Number(days || resolvedDur?.days || 30);
+      if (!Number.isFinite(durationDays) || durationDays < 1 || durationDays > 3650) {
+        return adminJson({ error: 'Invalid duration days (must be 1..3650)' }, 400);
+      }
       const months = resolvedDur?.months || 1;
       const now = new Date();
       const expiresAt = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
@@ -251,7 +266,10 @@ export async function PATCH(request: Request) {
       const newRole = targetProfile?.role === 'admin' ? 'user' : 'admin';
       await db.collection('users').doc(user_id).update({ role: newRole, updatedAt: FieldValue.serverTimestamp() });
     } else if (action === 'grant_wallet_credit') {
-      const creditAmount = Number(plan_id) || 500;
+      const creditAmount = Number(plan_id ?? 500);
+      if (!Number.isFinite(creditAmount) || creditAmount < 1 || creditAmount > 100000) {
+        return adminJson({ error: 'Invalid wallet credit amount (must be 1..100000)' }, 400);
+      }
       const walletRef = accountRef.collection('wallet').doc('data');
       await walletRef.set(
         {
@@ -271,9 +289,18 @@ export async function PATCH(request: Request) {
       });
     }
 
-    return NextResponse.json({ success: true });
+    logAdminAction(db, {
+      admin_uid: admin.uid,
+      admin_email: admin.email,
+      action: `users.${action}`,
+      target_id: user_id,
+      details: { accountId, plan_id, days, duration_months },
+      ip: admin.ip,
+    });
+
+    return adminJson({ success: true });
   } catch (error) {
     console.error('Error updating admin user:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return adminJson({ error: 'Internal Server Error' }, 500);
   }
 }

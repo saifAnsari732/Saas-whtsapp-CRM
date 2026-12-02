@@ -1,23 +1,11 @@
-import { NextResponse } from 'next/server';
-import { getFirebaseUser } from '@/lib/firebase/auth-helper';
-import { getAdminDb } from '@/lib/firebase/admin';
+import {
+  requirePlatformAdmin,
+  adminJson,
+} from '@/lib/auth/admin-guard';
 import {
   evaluateSubscriptionLifecycle,
   generateInvoiceNumber,
 } from '@/lib/billing/pricing-engine';
-
-const ADMIN_EMAILS = [
-  'ansarisaifuddin732@gmail.com',
-  'kisandeveloper2@gmail.com',
-  ...(process.env.ADMIN_EMAILS ? process.env.ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-  ...(process.env.NEXT_PUBLIC_ADMIN_EMAILS ? process.env.NEXT_PUBLIC_ADMIN_EMAILS.split(',').map((e) => e.trim().toLowerCase()) : []),
-];
-
-function checkIsAdmin(userEmail: string | undefined | null, profileRole: string | undefined | null): boolean {
-  if (profileRole === 'admin' || profileRole === 'superadmin') return true;
-  if (userEmail && ADMIN_EMAILS.includes(userEmail.toLowerCase())) return true;
-  return false;
-}
 
 function toIsoSafe(val: any): string {
   if (!val) return new Date().toISOString();
@@ -29,16 +17,9 @@ function toIsoSafe(val: any): string {
 
 export async function GET(request: Request) {
   try {
-    const user = await getFirebaseUser(request as any);
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-    const fDb = getAdminDb();
-    const userDoc = await fDb.collection('users').doc(user.uid).get();
-    const profileRole = userDoc.exists ? userDoc.data()?.role : null;
-
-    if (!checkIsAdmin(user.email, profileRole)) {
-      return NextResponse.json({ error: 'Forbidden: Platform Admin access required' }, { status: 403 });
-    }
+    const auth = await requirePlatformAdmin(request);
+    if (!auth.ok) return auth.response;
+    const { db: fDb } = auth;
 
     const [usersSnap, accountsSnap, ordersSnap] = await Promise.all([
       fDb.collection('users').get(),
@@ -139,7 +120,7 @@ export async function GET(request: Request) {
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
 
-    return NextResponse.json({
+    return adminJson({
       totalUsers,
       activeSubscriptions,
       expiringSoonUsers,
@@ -151,6 +132,6 @@ export async function GET(request: Request) {
     });
   } catch (error) {
     console.error('Error fetching admin stats:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return adminJson({ error: 'Internal Server Error' }, 500);
   }
 }
