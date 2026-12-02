@@ -330,9 +330,9 @@ export function validateTemplatePayload(payload: TemplatePayload): {
     if (!payload.cards || payload.cards.length < 2 || payload.cards.length > 10) {
       throw new Error('Carousel templates must have between 2 and 10 cards.');
     }
-    if (payload.buttons && payload.buttons.length > 2) {
+    if (payload.buttons && payload.buttons.length > 3) {
       throw new Error(
-        `Meta Carousel templates allow a maximum of 2 buttons per card (got ${payload.buttons.length}). Remove extra buttons before submitting.`,
+        `Carousel templates support up to 3 buttons per card (got ${payload.buttons.length}).`,
       );
     }
     if (payload.buttons?.some((b) => b.type === 'COPY_CODE')) {

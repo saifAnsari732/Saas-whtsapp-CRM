@@ -510,10 +510,10 @@ export function TemplateManager() {
 
   function addButton() {
     const maxAllowed =
-      form.template_type === 'CAROUSEL' ? 2 : TEMPLATE_LIMITS.maxButtonsTotal;
+      form.template_type === 'CAROUSEL' ? 3 : TEMPLATE_LIMITS.maxButtonsTotal;
     if (form.buttons.length >= maxAllowed) {
       if (form.template_type === 'CAROUSEL') {
-        toast.error('Meta Carousel cards support a maximum of 2 buttons per card.');
+        toast.error('Carousel cards support up to 3 buttons per card.');
       }
       return;
     }
@@ -1200,7 +1200,7 @@ export function TemplateManager() {
                   onClick={addButton}
                   disabled={
                     form.buttons.length >=
-                    (form.template_type === 'CAROUSEL' ? 2 : TEMPLATE_LIMITS.maxButtonsTotal)
+                    (form.template_type === 'CAROUSEL' ? 3 : TEMPLATE_LIMITS.maxButtonsTotal)
                   }
                   className="border-border bg-transparent text-muted-foreground hover:bg-muted h-7 text-xs"
                 >
@@ -1211,12 +1211,12 @@ export function TemplateManager() {
               {form.template_type === 'CAROUSEL' && (
                 <p
                   className={`text-[11px] font-medium ${
-                    form.buttons.length > 2 ? 'text-red-500 font-semibold' : 'text-amber-600'
+                    form.buttons.length > 3 ? 'text-red-500 font-semibold' : 'text-amber-600'
                   }`}
                 >
-                  {form.buttons.length > 2
-                    ? `Meta Carousel allows maximum 2 buttons per card — please remove ${form.buttons.length - 2} button(s) to avoid Invalid Parameter errors.`
-                    : 'Meta rule: Carousel cards allow up to 2 buttons per card (Quick Reply, Call Now, or Visit Website).'}
+                  {form.buttons.length > 3
+                    ? `Carousel allows up to 3 buttons per card — please remove ${form.buttons.length - 3} button(s).`
+                    : 'Carousel cards support up to 3 buttons per card (Quick Reply, Call Now, Visit Website).'}
                 </p>
               )}
               {form.buttons.length === 0 ? (
