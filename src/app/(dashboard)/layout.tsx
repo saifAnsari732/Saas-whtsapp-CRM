@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   },
 };
 
-const ALWAYS_ACCESSIBLE_PATHS = ["/billing", "/profile", "/admin"];
+const ALWAYS_ACCESSIBLE_PATHS = ["/billing", "/profile", "/SAIF-ANSARI-ADMIN"];
 
 export default async function DashboardLayout({
   children,

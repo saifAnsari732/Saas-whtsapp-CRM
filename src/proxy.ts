@@ -102,7 +102,7 @@ export const config = {
     '/broadcasts/:path*',
     '/automations/:path*',
     '/settings/:path*',
-    '/admin/:path*',
+    '/SAIF-ANSARI-ADMIN/:path*',
     '/billing/:path*',
     '/pipelines/:path*',
     '/notifications/:path*',

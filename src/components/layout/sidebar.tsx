@@ -167,7 +167,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
   const utilityNavItems = [
     { href: "/settings", label: t("settings"), icon: Settings, showLock: isAccountLocked },
     ...(isSuperAdmin
-      ? [{ href: "/admin", label: t("admin") || "Admin", icon: Shield, showLock: false }]
+      ? [{ href: "/SAIF-ANSARI-ADMIN", label: t("admin") || "Admin", icon: Shield, showLock: false }]
       : []),
     { href: "/profile", label: t("profile") || "Profile", icon: User, showLock: false },
   ];

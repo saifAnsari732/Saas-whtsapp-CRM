@@ -693,7 +693,7 @@ export default function AdminPage() {
                         <TableRow key={u.id} className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/40 transition-colors">
                           <TableCell>
                             <Link
-                              href={`/admin/clients/${encodeURIComponent(u.user_id || u.id)}`}
+                              href={`/SAIF-ANSARI-ADMIN/clients/${encodeURIComponent(u.user_id || u.id)}`}
                               className="flex items-center gap-2 group"
                             >
                               <div>
@@ -753,7 +753,7 @@ export default function AdminPage() {
                             </p>
                           </TableCell>
                           <TableCell className="text-right">
-                            <Link href={`/admin/clients/${encodeURIComponent(u.user_id || u.id)}`}>
+                            <Link href={`/SAIF-ANSARI-ADMIN/clients/${encodeURIComponent(u.user_id || u.id)}`}>
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1211,7 +1211,7 @@ export default function AdminPage() {
                     Server-Side Admin Gate
                   </p>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                    `/admin/layout.tsx` verifies Firebase session &amp; SuperAdmin role on the server before rendering any page.
+                    `/SAIF-ANSARI-ADMIN/layout.tsx` verifies Firebase session &amp; SuperAdmin role on the server before rendering any page.
                   </p>
                 </div>
                 <div className="p-4 rounded-2xl border border-blue-200 bg-blue-50/50 dark:bg-blue-950/20">

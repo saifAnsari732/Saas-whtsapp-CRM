@@ -7,7 +7,7 @@ import { isPlatformAdmin } from '@/lib/auth/admin-guard';
 export const dynamic = 'force-dynamic';
 
 /**
- * Server-side authorization gate for `/admin`.
+ * Server-side authorization gate for `/SAIF-ANSARI-ADMIN`.
  * Ensures unauthenticated users or non-admin tenants are redirected before
  * any admin dashboard HTML or chunk executes on the client.
  */

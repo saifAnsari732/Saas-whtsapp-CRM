@@ -17,7 +17,7 @@ const QUICK_ACTIONS = [
   { label: 'Go to Billing', icon: CreditCard, href: '/billing', shortcut: 'G P' },
   { label: 'Go to Settings', icon: Settings, href: '/settings', shortcut: 'G S' },
   { label: 'Go to Profile', icon: User, href: '/profile', shortcut: 'G R' },
-  { label: 'Go to Admin', icon: Shield, href: '/admin', shortcut: 'G A', ownerOnly: true },
+  { label: 'Go to Admin', icon: Shield, href: '/SAIF-ANSARI-ADMIN', shortcut: 'G A', ownerOnly: true },
 ];
 
 export function GlobalSearch() {

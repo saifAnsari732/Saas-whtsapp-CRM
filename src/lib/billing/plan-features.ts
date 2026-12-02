@@ -285,7 +285,7 @@ export const PLAN_CONFIGS: Record<string, PlanFeatureConfig> = {
       '/notifications',
       '/billing',
       '/settings',
-      '/admin',
+      '/SAIF-ANSARI-ADMIN',
       '/profile'
     ],
     description: 'Full Platform Super Admin with unrestricted master powers.',

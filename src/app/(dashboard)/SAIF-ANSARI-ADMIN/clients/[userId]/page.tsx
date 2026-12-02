@@ -138,7 +138,7 @@ export default function AdminClientDetailPage() {
     return (
       <div className="max-w-xl mx-auto py-16 text-center space-y-4 font-poppins">
         <p className="text-sm font-semibold text-rose-600">{errorMsg || 'Client not found'}</p>
-        <Link href="/admin">
+        <Link href="/SAIF-ANSARI-ADMIN">
           <Button variant="outline" className="rounded-xl text-xs gap-2 cursor-pointer">
             <ArrowLeft className="h-4 w-4" />
             Back to Admin Portal
@@ -156,7 +156,7 @@ export default function AdminClientDetailPage() {
       <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-2">
           <Link
-            href="/admin"
+            href="/SAIF-ANSARI-ADMIN"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-800 dark:text-blue-400 hover:underline"
           >
             <ArrowLeft className="h-3.5 w-3.5" />

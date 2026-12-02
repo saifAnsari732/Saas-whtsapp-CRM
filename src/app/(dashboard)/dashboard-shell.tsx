@@ -28,7 +28,7 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
 
-  const ALWAYS_ACCESSIBLE = ['/billing', '/profile', '/admin'];
+  const ALWAYS_ACCESSIBLE = ['/billing', '/profile', '/SAIF-ANSARI-ADMIN'];
   const isAlwaysAccessible = ALWAYS_ACCESSIBLE.some(p => pathname === p || pathname.startsWith(p + '/'));
 
   useEffect(() => {
