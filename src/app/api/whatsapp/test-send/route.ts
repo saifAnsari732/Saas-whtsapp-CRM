@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { getWhatsAppConfigForAccount } from '@/lib/whatsapp/get-config';
 import { sanitizePhoneForMeta } from '@/lib/whatsapp/phone-utils';
 
@@ -15,11 +16,19 @@ export async function POST(request: Request) {
 
 async function handleTestSend(request: Request) {
   try {
-    const url = new URL(request.url);
-    const targetPhone = url.searchParams.get('phone') || '919511450914';
-    const reqTemplateName = url.searchParams.get('template') || null;
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
-    const accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    const url = new URL(request.url);
+    const targetPhone = url.searchParams.get('phone') || '';
+    const reqTemplateName = url.searchParams.get('template') || null;
+    if (!targetPhone) {
+      return NextResponse.json({ error: 'phone query parameter is required' }, { status: 400 });
+    }
+
     const config = await getWhatsAppConfigForAccount(accountId);
 
     if (!config || !config.phone_number_id || !config.decrypted_access_token) {

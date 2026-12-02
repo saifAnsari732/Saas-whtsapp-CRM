@@ -43,8 +43,10 @@ interface MetaButtonPayload {
 function buildHeaderComponent(payload: TemplatePayload): MetaComponent | null {
   const { header_type, header_content, header_media_url, header_handle } = payload;
   if (!header_type) return null;
+  const normalizedType = String(header_type).toLowerCase();
+  if (normalizedType === 'none' || normalizedType === 'carousel') return null;
 
-  if (header_type === 'text') {
+  if (normalizedType === 'text') {
     const headerSample = payload.sample_values?.header;
     const component: MetaComponent = {
       type: 'HEADER',
@@ -57,10 +59,10 @@ function buildHeaderComponent(payload: TemplatePayload): MetaComponent | null {
     return component;
   }
 
-  const format =
-    header_type === 'image'
+  const format: 'IMAGE' | 'VIDEO' | 'DOCUMENT' =
+    normalizedType === 'image'
       ? 'IMAGE'
-      : header_type === 'video'
+      : normalizedType === 'video'
         ? 'VIDEO'
         : 'DOCUMENT';
   const component: MetaComponent = { type: 'HEADER', format };
@@ -141,13 +143,18 @@ const CATEGORY_TO_META: Record<
 };
 
 function buildCarouselComponent(payload: TemplatePayload): MetaComponent | null {
-  if (payload.header_type !== 'CAROUSEL' || !payload.cards || payload.cards.length === 0) return null;
+  const isCarousel =
+    String(payload.header_type || '').toUpperCase() === 'CAROUSEL' ||
+    (Array.isArray(payload.cards) && payload.cards.length > 0);
+  if (!isCarousel || !payload.cards || payload.cards.length === 0) return null;
 
   return {
     type: 'CAROUSEL',
     cards: payload.cards.map((card) => {
       const cardComponents: MetaComponent[] = [];
-      const header: MetaComponent = { type: 'HEADER', format: card.header_format };
+      const resolvedFormat: 'IMAGE' | 'VIDEO' =
+        String(card.header_format || '').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE';
+      const header: MetaComponent = { type: 'HEADER', format: resolvedFormat };
       if (card.header_handle) {
         header.example = { header_handle: [card.header_handle] };
       } else if (card.header_media_url) {
@@ -179,8 +186,10 @@ export function buildMetaTemplatePayload(
   payload: TemplatePayload,
 ): MetaTemplateSubmitPayload {
   const components: MetaComponent[] = [];
+  const isCarousel =
+    String(payload.header_type || '').toUpperCase() === 'CAROUSEL';
   
-  if (payload.header_type === 'CAROUSEL') {
+  if (isCarousel) {
     if (payload.body_text?.trim()) {
       components.push(buildBodyComponent(payload));
     }

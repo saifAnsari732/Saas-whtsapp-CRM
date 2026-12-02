@@ -8,7 +8,7 @@ import { subscribeWabaToApp, verifyPhoneNumber, registerPhoneNumber } from "@/li
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { accessToken, accountId: bodyAccountId } = body;
+    const { accessToken } = body;
 
     if (!accessToken) {
       return NextResponse.json(
@@ -17,15 +17,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Resolve User and Account Context with multi-layer fallback
+    // 1. Resolve User and Account Context (strict multi-tenant auth — never trust caller-supplied accountId)
     let user: any = null;
-    let accountId: string | null = bodyAccountId || null;
+    let accountId: string | null = null;
 
     try {
       const accCtx = await getAccountContext(req as any);
       if (accCtx?.user) {
         user = accCtx.user;
-        if (!accountId) accountId = accCtx.accountId;
+        accountId = accCtx.accountId || accCtx.user.uid;
       }
     } catch (accErr) {
       console.warn('[exchange] getAccountContext error:', accErr);
@@ -36,6 +36,7 @@ export async function POST(req: NextRequest) {
         const fbUser = await getFirebaseUser(req as any);
         if (fbUser) {
           user = fbUser;
+          if (!accountId) accountId = fbUser.uid;
         }
       } catch (fbErr) {
         console.warn('[exchange] getFirebaseUser error:', fbErr);
@@ -62,12 +63,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Fallback to active admin account if session cookie is not yet synced after OAuth redirect
-    if (!accountId) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
-    }
     if (!user) {
-      user = { uid: '833e936e-29ff-4fb3-82e0-1c35cb6216f6', email: 'kisandeveloper2@gmail.com' };
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    if (!accountId) {
+      accountId = user.uid;
     }
 
     const clientId = process.env.NEXT_PUBLIC_FACEBOOK_APP_ID;
@@ -246,7 +247,11 @@ export async function POST(req: NextRequest) {
     }
 
     // 7. Encrypt tokens and persist immediately to Firestore & Supabase
-    const defaultVerifyToken = 'saifansari123';
+    const defaultVerifyToken =
+      process.env.WHATSAPP_VERIFY_TOKEN ||
+      process.env.META_WEBHOOK_VERIFY_TOKEN ||
+      'saifansari123';
+    const isPermanentToken = Boolean(envPermanentToken && tokenToPersist === envPermanentToken);
     let encryptedAccessToken = tokenToPersist;
     let encryptedVerifyToken = defaultVerifyToken;
 
@@ -259,11 +264,15 @@ export async function POST(req: NextRequest) {
 
     const baseRow: Record<string, any> = {
       account_id: accountId,
-      user_id: user?.uid || '833e936e-29ff-4fb3-82e0-1c35cb6216f6',
+      user_id: user.uid,
       phone_number_id: phoneNumberId,
       waba_id: wabaId,
       access_token: encryptedAccessToken,
       verify_token: encryptedVerifyToken,
+      token_type: isPermanentToken ? 'permanent' : 'long_lived_60d',
+      token_expires_at: isPermanentToken
+        ? null
+        : new Date(Date.now() + 60 * 86400 * 1000).toISOString(),
       status: 'connected',
       connected_at: new Date().toISOString(),
       registered_at: new Date().toISOString(),
@@ -271,16 +280,22 @@ export async function POST(req: NextRequest) {
       verified_name: phoneInfo?.verified_name || null,
       display_phone_number: phoneInfo?.display_phone_number || null,
       quality_rating: phoneInfo?.quality_rating || null,
+      messaging_limit_tier: phoneInfo?.messaging_limit_tier || null,
+      code_verification_status: phoneInfo?.code_verification_status || null,
+      is_official_business_account: phoneInfo?.is_official_business_account ?? null,
+      account_mode: phoneInfo?.account_mode || null,
+      throughput: phoneInfo?.throughput || null,
       updated_at: new Date().toISOString(),
     };
 
     // Save to Firestore
+    const resolvedAccountId: string = accountId || user.uid;
     try {
       const firestore = getAdminDb();
-      await firestore.collection('whatsapp_configs').doc(accountId).set(baseRow, { merge: true });
-      await firestore.doc(`accounts/${accountId}/whatsapp_config/config`).set(baseRow, { merge: true });
+      await firestore.collection('whatsapp_configs').doc(resolvedAccountId).set(baseRow, { merge: true });
+      await firestore.doc(`accounts/${resolvedAccountId}/whatsapp_config/config`).set(baseRow, { merge: true });
 
-      if (user?.uid && user.uid !== accountId) {
+      if (user?.uid && user.uid !== resolvedAccountId) {
         await firestore.collection('whatsapp_configs').doc(user.uid).set(baseRow, { merge: true });
         await firestore.doc(`accounts/${user.uid}/whatsapp_config/config`).set(baseRow, { merge: true });
       }
@@ -288,13 +303,13 @@ export async function POST(req: NextRequest) {
       if (user?.uid) {
         const userDoc = await firestore.collection('users').doc(user.uid).get();
         const profileAccountId = userDoc.exists ? (userDoc.data()?.accountId || userDoc.data()?.account_id) : null;
-        if (profileAccountId && profileAccountId !== accountId) {
+        if (profileAccountId && profileAccountId !== resolvedAccountId) {
           const profileRow = { ...baseRow, account_id: profileAccountId };
           await firestore.collection('whatsapp_configs').doc(profileAccountId).set(profileRow, { merge: true });
           await firestore.doc(`accounts/${profileAccountId}/whatsapp_config/config`).set(profileRow, { merge: true });
         }
       }
-      console.log(`[exchange] Saved WhatsApp config to Firestore for account ${accountId}`);
+      console.log(`[exchange] Saved WhatsApp config to Firestore for account ${resolvedAccountId}`);
     } catch (fsErr) {
       console.error('[exchange] Firestore save error:', fsErr);
     }
@@ -305,11 +320,11 @@ export async function POST(req: NextRequest) {
       const { data: existing } = await supabase
         .from('whatsapp_config')
         .select('id')
-        .eq('account_id', accountId)
+        .eq('account_id', resolvedAccountId)
         .maybeSingle();
 
       if (existing) {
-        await supabase.from('whatsapp_config').update(baseRow).eq('account_id', accountId);
+        await supabase.from('whatsapp_config').update(baseRow).eq('account_id', resolvedAccountId);
       } else {
         await supabase.from('whatsapp_config').insert(baseRow);
       }

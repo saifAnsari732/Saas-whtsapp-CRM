@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { getWhatsAppConfigForAccount } from '@/lib/whatsapp/get-config'
 import { normalizeStatus } from '@/lib/whatsapp/template-status-normalize'
 import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin'
 import { getAccountContext } from '@/lib/firebase/auth-helper'
@@ -170,27 +171,29 @@ export async function POST(request: Request) {
     }
 
     const db = getAdminDb()
-    let config: any = null
+    let config: any = await getWhatsAppConfigForAccount(accountId)
 
-    // 1. Read from Firestore
-    try {
-      let fsDoc = await db.collection('whatsapp_configs').doc(accountId).get()
-      if (!fsDoc.exists && user.uid) {
-        fsDoc = await db.collection('whatsapp_configs').doc(user.uid).get()
-      }
-      if (fsDoc.exists) {
-        config = fsDoc.data()
-      } else {
-        const nestedFsDoc = await db.doc(`accounts/${accountId}/whatsapp_config/config`).get()
-        if (nestedFsDoc.exists) {
-          config = nestedFsDoc.data()
+    // 1b. Extra Firestore lookup paths (user.uid fallback)
+    if (!config) {
+      try {
+        let fsDoc = await db.collection('whatsapp_configs').doc(accountId).get()
+        if (!fsDoc.exists && user.uid) {
+          fsDoc = await db.collection('whatsapp_configs').doc(user.uid).get()
         }
+        if (fsDoc.exists) {
+          config = fsDoc.data()
+        } else {
+          const nestedFsDoc = await db.doc(`accounts/${accountId}/whatsapp_config/config`).get()
+          if (nestedFsDoc.exists) {
+            config = nestedFsDoc.data()
+          }
+        }
+      } catch (fsErr) {
+        console.warn('[whatsapp/templates/sync] Firestore read warning:', fsErr)
       }
-    } catch (fsErr) {
-      console.warn('[whatsapp/templates/sync] Firestore read warning:', fsErr)
     }
 
-    // 2. Read from Supabase
+    // 2. Read from Supabase fallback
     if (!config) {
       try {
         const supabase = await createClient()
@@ -214,8 +217,24 @@ export async function POST(request: Request) {
       }
     }
 
-    const wabaId = config?.waba_id || config?.wabaId || process.env.WHATSAPP_WABA_ID
-    const rawToken = config?.access_token || config?.accessToken || config?.system_user_token || process.env.PERMANENT_TOKEN || process.env.permanent_token || process.env.WHATSAPP_ACCESS_TOKEN
+    const wabaId =
+      config?.waba_id ||
+      config?.wabaId ||
+      process.env.WHATSAPP_WABA_ID ||
+      process.env.WhatsAppBusinessaccountID
+
+    const envToken =
+      process.env.PERMANENT_TOKEN ||
+      process.env.permanent_token ||
+      process.env.WHATSAPP_ACCESS_TOKEN ||
+      ''
+
+    const rawToken =
+      config?.decrypted_access_token ||
+      config?.access_token ||
+      config?.accessToken ||
+      config?.system_user_token ||
+      envToken
 
     if (!rawToken || !wabaId) {
       return NextResponse.json(
@@ -227,13 +246,36 @@ export async function POST(request: Request) {
       )
     }
 
-    let accessToken = rawToken
-    try {
-      accessToken = decrypt(rawToken)
-    } catch (_err) {
-      if (rawToken.startsWith('EAAG') || rawToken.startsWith('EAA')) {
-        accessToken = rawToken
+    let accessToken = ''
+    const trimmedRaw = String(rawToken).trim()
+    if (trimmedRaw.startsWith('EAAG') || trimmedRaw.startsWith('EAA')) {
+      accessToken = trimmedRaw
+    } else {
+      try {
+        const dec = decrypt(trimmedRaw).trim()
+        if (dec && !dec.includes(':')) {
+          accessToken = dec
+        }
+      } catch {
+        // Ignore decrypt error and check env fallback below
       }
+    }
+
+    if (!accessToken && envToken) {
+      const trimmedEnv = envToken.trim()
+      if (trimmedEnv.startsWith('EAAG') || trimmedEnv.startsWith('EAA')) {
+        accessToken = trimmedEnv
+      }
+    }
+
+    if (!accessToken) {
+      return NextResponse.json(
+        {
+          error:
+            'WhatsApp access token could not be decrypted. Please re-save your Meta Access Token in Settings → WhatsApp.',
+        },
+        { status: 400 },
+      )
     }
 
     const supabase = await createClient()
@@ -285,6 +327,45 @@ export async function POST(request: Request) {
       const carousel = (t.components ?? []).find((c) => c.type === 'CAROUSEL')
       const isCarousel = !!carousel
 
+      // Read existing Firestore doc first so previously uploaded Carousel card URLs
+      // are preserved when Meta returns only opaque header_handle tokens.
+      const docId = `${accountId}_${t.name}_${t.language}`.replace(/[^a-zA-Z0-9_-]/g, '_')
+      const acctDocRef = db
+        .collection('accounts')
+        .doc(accountId)
+        .collection('templates')
+        .doc(docId)
+      const existingFsSnap = await acctDocRef.get().catch(() => null)
+      const existingFsData = existingFsSnap?.exists ? existingFsSnap.data() : null
+
+      // Normalize Carousel cards and extract card-level buttons if top-level buttons are empty
+      let normalizedCards: any[] | undefined
+      let carouselButtons: TemplateButton[] = []
+      if (isCarousel && Array.isArray(carousel.cards)) {
+        const existingCards = Array.isArray(existingFsData?.cards) ? existingFsData.cards : []
+        normalizedCards = carousel.cards.map((rawCard: any, idx: number) => {
+          const comps: MetaTemplateComponent[] = Array.isArray(rawCard?.components) ? rawCard.components : []
+          const cHeader = comps.find((c) => c.type === 'HEADER')
+          const cBody = comps.find((c) => c.type === 'BODY')
+          const cBtns = comps.find((c) => c.type === 'BUTTONS')
+          if (idx === 0 && cBtns?.buttons?.length) {
+            carouselButtons = parseButtons(cBtns.buttons)
+          }
+          const prevCard = existingCards[idx]
+          const fmt = (cHeader?.format || prevCard?.header_format || 'IMAGE').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE'
+          const handleVal = cHeader?.example?.header_handle?.[0] || prevCard?.header_handle || null
+          const mediaUrl = prevCard?.header_media_url || rawCard?.header_media_url || (typeof handleVal === 'string' && handleVal.startsWith('http') ? handleVal : null)
+          return {
+            header_format: fmt,
+            header_media_url: mediaUrl,
+            header_handle: handleVal,
+            body_text: cBody?.text ?? rawCard?.body_text ?? prevCard?.body_text ?? '',
+          }
+        })
+      }
+
+      const finalButtons = parsedButtons.length ? parsedButtons : carouselButtons
+
       const headerFormat = header?.format?.toUpperCase()
       let headerType: string | null = null
       if (isCarousel) {
@@ -306,11 +387,12 @@ export async function POST(request: Request) {
         language: t.language,
         header_type: headerType,
         header_content: header?.text ?? null,
+        header_media_url: existingFsData?.header_media_url ?? null,
         header_handle: header?.example?.header_handle?.[0] ?? null,
         body_text: body?.text ?? '',
         footer_text: footer?.text ?? null,
-        buttons: parsedButtons.length ? parsedButtons : null,
-        ...(isCarousel ? { cards: carousel.cards } : {}),
+        buttons: finalButtons.length ? finalButtons : null,
+        ...(isCarousel && normalizedCards ? { cards: normalizedCards } : {}),
         sample_values: sampleValues,
         status: normalizeStatus(t.status),
         meta_template_id: t.id,
@@ -323,20 +405,13 @@ export async function POST(request: Request) {
       // 1. Primary: write to Firestore (`message_templates` + `accounts/{accountId}/templates`)
       let firestoreSynced = false
       try {
-        const docId = `${accountId}_${t.name}_${t.language}`.replace(/[^a-zA-Z0-9_-]/g, '_')
-        const acctDocRef = db
-          .collection('accounts')
-          .doc(accountId)
-          .collection('templates')
-          .doc(docId)
-        const existingFs = await acctDocRef.get()
         const fsPayload = cleanForFirestore({ id: docId, ...row })
         await Promise.all([
           db.collection('message_templates').doc(docId).set(fsPayload, { merge: true }),
           acctDocRef.set(fsPayload, { merge: true }),
         ])
         firestoreSynced = true
-        if (existingFs.exists) {
+        if (existingFsSnap?.exists) {
           updated++
         } else {
           inserted++

@@ -59,6 +59,13 @@ export type MetaSendComponent =
       sub_type: 'url' | 'quick_reply' | 'copy_code';
       index: string;
       parameters: MetaSendParameter[];
+    }
+  | {
+      type: 'carousel';
+      cards: Array<{
+        card_index: number;
+        components: MetaSendComponent[];
+      }>;
     };
 
 type MetaSendParameter =
@@ -73,8 +80,8 @@ function buildHeaderComponent(
   template: MessageTemplate,
   params: SendTimeParams,
 ): MetaSendComponent | null {
-  const headerType = template.header_type;
-  if (!headerType) return null;
+  const headerType = template.header_type?.toLowerCase();
+  if (!headerType || headerType === 'carousel') return null;
 
   if (headerType === 'text') {
     // TEXT header with {{1}} → need a value. Static text headers
@@ -216,6 +223,55 @@ function buildButtonComponent(
 }
 
 /**
+ * Build the Meta `carousel` send-time component when the template uses a
+ * carousel header or defines cards.
+ */
+function buildCarouselComponent(
+  template: MessageTemplate,
+  params: SendTimeParams,
+): MetaSendComponent | null {
+  const isCarousel =
+    template.header_type?.toLowerCase() === 'carousel' ||
+    (Array.isArray(template.cards) && template.cards.length > 0);
+  if (!isCarousel) return null;
+
+  if (!template.cards || template.cards.length === 0) {
+    throw new Error(
+      'Carousel template has no cards — edit the template and add at least 2 cards with images.',
+    );
+  }
+
+  const cards = template.cards.map((card, cardIndex) => {
+    const format = String(card.header_format || 'IMAGE').toUpperCase();
+    const cardMediaUrl =
+      typeof card.header_media_url === 'string' && card.header_media_url.trim()
+        ? card.header_media_url.trim()
+        : undefined;
+    const mediaUrl = cardMediaUrl || params.headerMediaUrl;
+    if (!mediaUrl) {
+      throw new Error(
+        `Carousel card #${cardIndex + 1} is missing an image/video URL — edit the template and upload media for every card.`,
+      );
+    }
+
+    const cardComponents: MetaSendComponent[] = [
+      {
+        type: 'header',
+        parameters: [
+          format === 'VIDEO'
+            ? { type: 'video', video: { link: mediaUrl } }
+            : { type: 'image', image: { link: mediaUrl } },
+        ],
+      },
+    ];
+
+    return { card_index: cardIndex, components: cardComponents };
+  });
+
+  return { type: 'carousel', cards };
+}
+
+/**
  * Build the full `components` array for the send-message payload.
  * Returns an empty array when the template is fully static (no
  * variables, no media header), which is a valid Meta request.
@@ -229,7 +285,9 @@ export function buildSendComponents(
   if (header) out.push(header);
   const body = buildBodyComponent(template, params);
   if (body) out.push(body);
-  if (template.buttons?.length) {
+  const carousel = buildCarouselComponent(template, params);
+  if (carousel) out.push(carousel);
+  if (!carousel && template.buttons?.length) {
     template.buttons.forEach((btn, i) => {
       const override = params.buttonParams?.[i];
       const component = buildButtonComponent(btn, i, override, params.body);

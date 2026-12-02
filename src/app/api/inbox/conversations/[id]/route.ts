@@ -12,7 +12,10 @@ export async function GET(
   try {
     const { id } = await params;
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
     const fDb = getAdminDb();
     if (fDb) {
@@ -80,7 +83,10 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
     const allowedUpdates: Record<string, any> = {};
     if (body.status !== undefined) allowedUpdates.status = body.status;

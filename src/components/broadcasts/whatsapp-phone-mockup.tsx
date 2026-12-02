@@ -50,17 +50,17 @@ export function WhatsAppPhoneMockup({
   }, [headerMediaUrl]);
 
   return (
-    <div className={cn("relative mx-auto w-full max-w-[340px] sm:max-w-[360px] select-none", className)}>
+    <div className={cn("relative mx-auto w-full max-w-[300px] xl:max-w-[320px] select-none", className)}>
       {/* Side Hardware Buttons Simulation */}
-      <div className="absolute -left-[14px] top-24 h-10 w-[3px] rounded-l-md bg-slate-700/80" />
-      <div className="absolute -left-[14px] top-38 h-12 w-[3px] rounded-l-md bg-slate-700/80" />
-      <div className="absolute -left-[14px] top-54 h-12 w-[3px] rounded-l-md bg-slate-700/80" />
-      <div className="absolute -right-[14px] top-32 h-16 w-[3px] rounded-r-md bg-slate-700/80" />
+      <div className="absolute -left-[6px] top-20 h-8 w-[3px] rounded-l-md bg-slate-700/80" />
+      <div className="absolute -left-[6px] top-32 h-10 w-[3px] rounded-l-md bg-slate-700/80" />
+      <div className="absolute -left-[6px] top-44 h-10 w-[3px] rounded-l-md bg-slate-700/80" />
+      <div className="absolute -right-[6px] top-28 h-14 w-[3px] rounded-r-md bg-slate-700/80" />
 
       {/* Main Outer Phone Chassis */}
-      <div className="relative rounded-[48px] bg-slate-950 p-2.5 shadow-2xl ring-1 ring-slate-800/80 border-[3px] border-slate-700/60">
+      <div className="relative rounded-[40px] bg-slate-950 p-2 shadow-xl ring-1 ring-slate-800/80 border-[3px] border-slate-700/60">
         {/* Subtle Metallic Bezel Inner Highlight */}
-        <div className="rounded-[40px] overflow-hidden bg-slate-900 border border-slate-800/90 flex flex-col h-[740px] sm:h-[780px] relative shadow-inner">
+        <div className="rounded-[34px] overflow-hidden bg-slate-900 border border-slate-800/90 flex flex-col h-[700px] relative shadow-inner">
           
           {/* Top Notch / Dynamic Island */}
           <div className="absolute top-2 left-1/2 -translate-x-1/2 z-40 h-[22px] w-[100px] bg-black rounded-full flex items-center justify-between px-3 shadow-xs">
@@ -125,8 +125,8 @@ export function WhatsAppPhoneMockup({
             </div>
           </div>
 
-          {/* WhatsApp Chat Wall with Authentic Pattern */}
-          <div className="flex-1 overflow-y-auto p-3.5 flex flex-col justify-start gap-2.5 bg-[#efeae2] dark:bg-[#0b141a] bg-[radial-gradient(#0000000d_1px,transparent_1px)] dark:bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:16px_16px] scrollbar-thin">
+          {/* WhatsApp Chat Wall with Authentic Pattern (Independently Scrollable inside Phone) */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 flex flex-col justify-start gap-2.5 bg-[#efeae2] dark:bg-[#0b141a] bg-[radial-gradient(#0000000d_1px,transparent_1px)] dark:bg-[radial-gradient(#ffffff0a_1px,transparent_1px)] [background-size:16px_16px] [scrollbar-width:thin]">
             
             {/* Date Badge */}
             <div className="self-center bg-white/90 dark:bg-slate-800/90 backdrop-blur-xs text-[10px] font-semibold text-slate-600 dark:text-slate-400 px-3 py-0.5 rounded-full shadow-2xs border border-black/5 dark:border-white/5">
@@ -238,8 +238,10 @@ export function WhatsAppPhoneMockup({
                     </div>
                   </div>
 
-                  {/* Interactive Template Buttons */}
-                  {template.buttons && template.buttons.length > 0 && (
+                  {/* Interactive Template Buttons (Non-Carousel) */}
+                  {(template.header_type || '').toLowerCase() !== 'carousel' &&
+                    template.buttons &&
+                    template.buttons.length > 0 && (
                     <div className="border-t border-slate-100 dark:border-slate-700/80 divide-y divide-slate-100 dark:divide-slate-700/80 bg-slate-50/50 dark:bg-slate-800/30">
                       {template.buttons.map((btn: any, idx: number) => (
                         <button
@@ -261,6 +263,67 @@ export function WhatsAppPhoneMockup({
                   )}
 
                 </div>
+
+                {/* Horizontal Scrollable Carousel Cards inside WhatsApp Chat */}
+                {((template.header_type || '').toLowerCase() === 'carousel' ||
+                  (Array.isArray(template.cards) && template.cards.length > 0)) &&
+                  Array.isArray(template.cards) &&
+                  template.cards.length > 0 && (
+                  <div className="mt-2 flex gap-2 overflow-x-auto pb-1.5 max-w-[270px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {template.cards.map((card: any, cIdx: number) => (
+                      <div
+                        key={cIdx}
+                        className="w-[175px] shrink-0 rounded-xl bg-white dark:bg-[#202c33] border border-slate-200/80 dark:border-slate-700/60 shadow-xs overflow-hidden flex flex-col"
+                      >
+                        <div className="aspect-[1.91/1] w-full bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden">
+                          {card.header_media_url ? (
+                            card.header_format === 'VIDEO' ? (
+                              <div className="w-full h-full bg-black flex items-center justify-center text-white text-[10px] font-semibold">
+                                <Play className="h-5 w-5 fill-current" />
+                              </div>
+                            ) : (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={card.header_media_url}
+                                alt={`Card ${cIdx + 1}`}
+                                className="w-full h-full object-cover"
+                              />
+                            )
+                          ) : (
+                            <div className="flex flex-col items-center gap-1 text-slate-400 text-[10px]">
+                              <Camera className="h-4 w-4" />
+                              <span>Card {cIdx + 1}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-2 flex-1">
+                          <p className="text-[11px] text-slate-800 dark:text-slate-100 line-clamp-3 leading-snug">
+                            {card.body_text || `Card ${cIdx + 1}`}
+                          </p>
+                        </div>
+                        {Array.isArray(template.buttons) && template.buttons.length > 0 && (
+                          <div className="border-t border-slate-100 dark:border-slate-700/70 divide-y divide-slate-100 dark:divide-slate-700/70">
+                            {template.buttons.map((btn: any, bIdx: number) => (
+                              <div
+                                key={bIdx}
+                                className="py-1.5 px-2 text-center font-bold text-[11px] text-[#00a884] flex items-center justify-center gap-1 truncate"
+                              >
+                                {btn.type === 'URL' ? (
+                                  <ExternalLink className="h-3 w-3 shrink-0" />
+                                ) : btn.type === 'PHONE_NUMBER' ? (
+                                  <Phone className="h-3 w-3 shrink-0" />
+                                ) : (
+                                  <Reply className="h-3 w-3 shrink-0" />
+                                )}
+                                <span className="truncate">{btn.text}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               /* Empty Placeholder State */

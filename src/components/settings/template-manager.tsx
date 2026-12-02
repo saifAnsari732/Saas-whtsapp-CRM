@@ -296,13 +296,16 @@ export function TemplateManager() {
 
   function openEdit(template: MessageTemplate) {
     const validId = template.id || template.meta_template_id || (template as any).docId || template.name;
+    const isCarouselTemplate =
+      (template.header_type || '').toUpperCase() === 'CAROUSEL' ||
+      (Array.isArray(template.cards) && template.cards.length > 0);
     setEditingId(validId ? String(validId) : null);
     setForm({
       name: template.name,
       category: template.category,
-      template_type: template.header_type === 'CAROUSEL' ? 'CAROUSEL' : 'STANDARD',
+      template_type: isCarouselTemplate ? 'CAROUSEL' : 'STANDARD',
       language: template.language || 'en_US',
-      header_format: (template.header_type === 'CAROUSEL' ? 'none' : (template.header_type ?? 'none')) as HeaderFormat,
+      header_format: (isCarouselTemplate ? 'none' : ((template.header_type || 'none').toLowerCase())) as HeaderFormat,
       header_content: template.header_content ?? '',
       header_media_url: template.header_media_url ?? '',
       header_sample: template.sample_values?.header?.[0] ?? '',
@@ -314,8 +317,22 @@ export function TemplateManager() {
           ? { ...b, phone_number: sanitizeTemplatePhoneNumber(b.phone_number) }
           : b,
       ),
-      cards: (template.cards as { header_format: 'IMAGE' | 'VIDEO'; header_media_url: string; body_text: string }[]) ?? [],
-      ui_template_type: template.header_type === 'CAROUSEL' ? 'Text + Carousel' : (template.header_type === 'image' ? 'Text + Image' : template.header_type === 'video' ? 'Text + Video' : template.header_type === 'document' ? 'Text + Document' : 'Text Template'),
+      cards: Array.isArray(template.cards)
+        ? template.cards.map((c: any) => ({
+            header_format: (c?.header_format || 'IMAGE').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+            header_media_url: c?.header_media_url ?? '',
+            body_text: c?.body_text ?? '',
+          }))
+        : [],
+      ui_template_type: isCarouselTemplate
+        ? 'Text + Carousel'
+        : template.header_type?.toLowerCase() === 'image'
+        ? 'Text + Image'
+        : template.header_type?.toLowerCase() === 'video'
+        ? 'Text + Video'
+        : template.header_type?.toLowerCase() === 'document'
+        ? 'Text + Document'
+        : 'Text Template',
     });
     setDialogOpen(true);
   }
@@ -557,6 +574,60 @@ export function TemplateManager() {
     }
   }
 
+  /**
+   * Auto-formats any uploaded Carousel card image into Meta's exact 1200x628
+   * (1.91:1 landscape) studio-framed JPEG so WhatsApp never crops product photos.
+   */
+  async function formatCarouselCardImage(file: File): Promise<File> {
+    if (typeof window === 'undefined' || !file.type.startsWith('image/')) {
+      return file;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      const TARGET_W = 1200;
+      const TARGET_H = 628;
+      const PADDING = 28;
+      const canvas = document.createElement('canvas');
+      canvas.width = TARGET_W;
+      canvas.height = TARGET_H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, TARGET_W, TARGET_H);
+
+      const availW = TARGET_W - PADDING * 2;
+      const availH = TARGET_H - PADDING * 2;
+      const scale = Math.min(availW / img.width, availH / img.height);
+      const drawW = Math.round(img.width * scale);
+      const drawH = Math.round(img.height * scale);
+      const dx = Math.round((TARGET_W - drawW) / 2);
+      const dy = Math.round((TARGET_H - drawH) / 2);
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92),
+      );
+      if (!blob) return file;
+      return new File([blob], `carousel-card-${Date.now()}.jpg`, {
+        type: 'image/jpeg',
+      });
+    } catch {
+      return file;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
   async function handleCardImageFile(index: number, file: File) {
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
       toast.error(t('toastInvalidImage'));
@@ -570,7 +641,8 @@ export function TemplateManager() {
     }
     setUploadingCardIdx(index);
     try {
-      const { publicUrl } = await uploadAccountMedia('chat-media', file);
+      const formattedFile = await formatCarouselCardImage(file);
+      const { publicUrl } = await uploadAccountMedia('chat-media', formattedFile);
       setForm((f) => {
         const next = [...f.cards];
         next[index] = { ...next[index], header_media_url: publicUrl };
@@ -1113,7 +1185,7 @@ export function TemplateManager() {
                         <h4 className="text-sm font-medium">Card {idx + 1}</h4>
                         
                         <div className="space-y-1.5">
-                          <Label className="text-xs text-muted-foreground">Header Image (Optional)</Label>
+                          <Label className="text-xs text-muted-foreground">Header Image (Auto-fitted to 1200×628 WhatsApp Carousel)</Label>
                           <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-2">
                               <input
@@ -1143,12 +1215,12 @@ export function TemplateManager() {
                               </Button>
                             </div>
                             {card.header_media_url && (
-                              <div className="relative rounded-md overflow-hidden border border-border h-24">
+                              <div className="relative rounded-md overflow-hidden border border-border aspect-[1.91/1] w-full max-w-[260px] bg-white">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={card.header_media_url}
                                   alt={`Card ${idx + 1}`}
-                                  className="w-full h-full object-contain bg-muted"
+                                  className="w-full h-full object-cover"
                                 />
                                 <Button
                                   type="button"
@@ -1171,7 +1243,7 @@ export function TemplateManager() {
                         <div className="space-y-1.5">
                           <Label className="text-xs text-muted-foreground">Card Body Text</Label>
                           <Textarea
-                            placeholder="Card description..."
+                            placeholder="e.g. Executive Office Desk — Flat 20% Off • Free Delivery"
                             value={card.body_text}
                             onChange={(e) => {
                               const next = [...form.cards];

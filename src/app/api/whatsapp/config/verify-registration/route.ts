@@ -17,12 +17,9 @@ import { getAccountContext, getFirebaseUser } from '@/lib/firebase/auth-helper'
  * actually reachable on Meta's side.
  */
 export async function GET(request: Request) {
-  const url = new URL(request.url)
-  const queryAccountId = url.searchParams.get('accountId')
-
   const accCtx = await getAccountContext(request as any)
   let user = accCtx?.user
-  let accountId = queryAccountId || accCtx?.accountId
+  let accountId = accCtx?.accountId
 
   if (!user) {
     try {
@@ -52,25 +49,21 @@ export async function GET(request: Request) {
   }
 
   if (!user) {
-    user = { uid: '833e936e-29ff-4fb3-82e0-1c35cb6216f6', email: 'kisandeveloper2@gmail.com' }
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   if (!accountId) {
-    accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6'
+    accountId = user.uid
   }
 
   let config: any = null
   const db = getAdminDb()
 
-  // Multi-tier candidate search for config across all potential identifiers
+  // Search config strictly across this authenticated user's own identifiers
   const candidates = Array.from(new Set([
-    queryAccountId,
     accountId,
     user?.uid,
     (user as any)?.id,
-    '1e0aae03-ca03-4c08-9a0b-e60304307456',
-    'ad6e5894-7670-4e9c-843a-366f59b7a04c',
-    '61740bf8-b21e-42dd-9ab3-9118bca90bc6',
   ].filter(Boolean))) as string[]
 
   for (const cand of candidates) {

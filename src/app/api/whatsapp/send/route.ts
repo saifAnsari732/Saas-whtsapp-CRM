@@ -45,9 +45,8 @@ export async function POST(request: Request) {
       } catch {}
     }
 
-    if (!accountId) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6'
-      userId = '833e936e-29ff-4fb3-82e0-1c35cb6216f6'
+    if (!userId || !accountId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const supabase = await createClient()

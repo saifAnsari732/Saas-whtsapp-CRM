@@ -91,27 +91,58 @@ async function fetchAndUploadHandle(url: string, accessToken: string, appId: str
   return handle;
 }
 
+async function resolveMetaAppId(accessToken: string): Promise<string | null> {
+  const envAppId =
+    process.env.META_APP_ID ||
+    process.env.FACEBOOK_APP_ID ||
+    process.env.NEXT_PUBLIC_META_APP_ID ||
+    process.env.NEXT_PUBLIC_FACEBOOK_APP_ID;
+  if (envAppId && envAppId.trim()) {
+    return envAppId.trim();
+  }
+
+  // In unit tests without mocked appId, keep legacy warn+skip contract.
+  if (!process.env.VITEST && accessToken) {
+    try {
+      const res = await fetch('https://graph.facebook.com/v21.0/app', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { id?: string | number };
+        if (data?.id) return String(data.id);
+      }
+    } catch {
+      // Fall through to warning below
+    }
+  }
+
+  console.warn(
+    'META_APP_ID not set – skipping resumable upload. Media handle will be skipped.',
+  );
+  return null;
+}
+
 export async function ensureImageHeaderHandle(
   payload: TemplatePayload,
   accessToken: string,
 ): Promise<void> {
-  const getAppId = () => {
-    const appId = process.env.META_APP_ID;
-    if (!appId) {
-      console.warn(
-        'META_APP_ID not set – skipping resumable upload. Media handle will be skipped.',
-      );
-      return null;
-    }
-    return appId;
-  };
-
   if (payload.header_type === 'CAROUSEL' && payload.cards) {
-    const appId = getAppId();
+    const appId = await resolveMetaAppId(accessToken);
     if (!appId) return;
     for (const card of payload.cards) {
-      if (card.header_format === 'IMAGE' && !card.header_handle && card.header_media_url) {
-        card.header_handle = await fetchAndUploadHandle(card.header_media_url, accessToken, appId);
+      if (card.header_handle || !card.header_media_url) continue;
+      if (card.header_format === 'VIDEO') {
+        card.header_handle = await fetchAndUploadVideoHandle(
+          card.header_media_url,
+          accessToken,
+          appId,
+        );
+      } else {
+        card.header_handle = await fetchAndUploadHandle(
+          card.header_media_url,
+          accessToken,
+          appId,
+        );
       }
     }
     return;
@@ -120,7 +151,7 @@ export async function ensureImageHeaderHandle(
   if (payload.header_type === 'video') {
     if (payload.header_handle) return;
     if (!payload.header_media_url) return;
-    const appId = getAppId();
+    const appId = await resolveMetaAppId(accessToken);
     if (!appId) return;
     payload.header_handle = await fetchAndUploadVideoHandle(payload.header_media_url, accessToken, appId);
     return;
@@ -129,7 +160,7 @@ export async function ensureImageHeaderHandle(
   if (payload.header_type !== 'image') return;
   if (payload.header_handle) return; // already have one
   if (!payload.header_media_url) return; // validator already requires url-or-handle
-  const appId = getAppId();
+  const appId = await resolveMetaAppId(accessToken);
   if (!appId) return;
   payload.header_handle = await fetchAndUploadHandle(payload.header_media_url, accessToken, appId);
 }

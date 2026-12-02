@@ -106,11 +106,52 @@ export const DEMO_TEMPLATES = [
 ];
 
 export function normalizeTemplateRecord(docId: string, data: any) {
-  const header_type = data.header_type || data.headerType || data.header_format || data.headerFormat || null;
+  const rawHeaderType =
+    data.header_type ||
+    data.headerType ||
+    data.header_format ||
+    data.headerFormat ||
+    (Array.isArray(data.cards) && data.cards.length > 0 ? 'carousel' : null);
+  const header_type = rawHeaderType ? String(rawHeaderType).toLowerCase() : null;
   const header_media_url = data.header_media_url || data.headerMediaUrl || null;
   const body_text = data.body_text || data.bodyText || '';
   const footer_text = data.footer_text || data.footerText || null;
   const header_content = data.header_content || data.headerContent || null;
+
+  let extractedCarouselButtons: any[] = [];
+  const normalizedCards = Array.isArray(data.cards)
+    ? data.cards.map((card: any, idx: number) => {
+        if (Array.isArray(card?.components)) {
+          const cHeader = card.components.find((c: any) => c.type === 'HEADER');
+          const cBody = card.components.find((c: any) => c.type === 'BODY');
+          const cBtns = card.components.find((c: any) => c.type === 'BUTTONS');
+          if (idx === 0 && Array.isArray(cBtns?.buttons) && cBtns.buttons.length > 0) {
+            extractedCarouselButtons = cBtns.buttons;
+          }
+          const handleVal = cHeader?.example?.header_handle?.[0] || card.header_handle || null;
+          const mediaUrl =
+            card.header_media_url ||
+            (typeof handleVal === 'string' && handleVal.startsWith('http') ? handleVal : null);
+          return {
+            header_format: (cHeader?.format || card.header_format || 'IMAGE').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+            header_media_url: mediaUrl,
+            header_handle: handleVal,
+            body_text: cBody?.text ?? card.body_text ?? '',
+          };
+        }
+        return {
+          header_format: (card?.header_format || 'IMAGE').toUpperCase() === 'VIDEO' ? 'VIDEO' : 'IMAGE',
+          header_media_url: card?.header_media_url || card?.headerMediaUrl || null,
+          header_handle: card?.header_handle || card?.headerHandle || null,
+          body_text: card?.body_text || card?.bodyText || '',
+        };
+      })
+    : undefined;
+
+  const rawButtons =
+    Array.isArray(data.buttons) && data.buttons.length > 0
+      ? data.buttons
+      : extractedCarouselButtons;
 
   return {
     ...data,
@@ -118,10 +159,10 @@ export function normalizeTemplateRecord(docId: string, data: any) {
     name: data.name,
     category: data.category || 'Marketing',
     language: data.language || 'en_US',
-    header_type: header_type ? String(header_type).toLowerCase() : null,
-    headerType: header_type ? String(header_type).toLowerCase() : null,
-    header_format: header_type ? String(header_type).toLowerCase() : null,
-    headerFormat: header_type ? String(header_type).toLowerCase() : null,
+    header_type,
+    headerType: header_type,
+    header_format: header_type,
+    headerFormat: header_type,
     header_media_url,
     headerMediaUrl: header_media_url,
     body_text,
@@ -130,7 +171,8 @@ export function normalizeTemplateRecord(docId: string, data: any) {
     footerText: footer_text,
     header_content,
     headerContent: header_content,
-    buttons: (data.buttons || []).map((b: any) =>
+    ...(normalizedCards ? { cards: normalizedCards } : {}),
+    buttons: (rawButtons || []).map((b: any) =>
       b?.type === 'PHONE_NUMBER' && b?.phone_number
         ? { ...b, phone_number: sanitizeTemplatePhoneNumber(b.phone_number) }
         : b,

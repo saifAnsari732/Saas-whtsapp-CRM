@@ -21,28 +21,23 @@ export async function GET(
       );
     }
 
-    // 1. Resolve Account Context via Firebase Auth or default primary account
-    let accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
-    try {
-      const accCtx = await getAccountContext(request as any);
-      if (accCtx?.accountId) {
-        accountId = accCtx.accountId;
-      }
-    } catch {}
-
-    // 2. Fetch WhatsApp config with resilient fallback
-    let config = await getWhatsAppConfigForAccount(accountId);
-    if (!config && accountId !== '61740bf8-b21e-42dd-9ab3-9118bca90bc6') {
-      config = await getWhatsAppConfigForAccount('61740bf8-b21e-42dd-9ab3-9118bca90bc6');
+    // 1. Resolve Authenticated Account Context
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
-    // 3. Direct Firestore lookup fallback if needed
+    // 2. Fetch WhatsApp config strictly for this authenticated account
+    const config = await getWhatsAppConfigForAccount(accountId);
+
+    // 3. Direct Firestore lookup fallback for this account if needed
     let accessToken = config?.decrypted_access_token || config?.access_token || '';
     if (!accessToken) {
       try {
         const fDb = getAdminDb();
         if (fDb) {
-          const docSnap = await fDb.collection('whatsapp_configs').doc('61740bf8-b21e-42dd-9ab3-9118bca90bc6').get();
+          const docSnap = await fDb.collection('whatsapp_configs').doc(accountId).get();
           if (docSnap.exists) {
             const raw = docSnap.data();
             const rawToken = raw?.access_token || raw?.accessToken || '';

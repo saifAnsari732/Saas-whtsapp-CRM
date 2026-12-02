@@ -14,7 +14,10 @@ export async function GET(request: Request) {
     }
 
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
     const fDb = getAdminDb();
     if (fDb) {

@@ -7,9 +7,12 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
-    const currentUser = accCtx?.user;
-    const currentAccountRole = accCtx?.accountRole;
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
+    const currentUser = accCtx.user;
+    const currentAccountRole = accCtx.accountRole;
 
     const membersMap = new Map<string, {
       id: string;

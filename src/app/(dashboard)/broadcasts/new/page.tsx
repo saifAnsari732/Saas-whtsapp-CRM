@@ -140,7 +140,8 @@ function NewBroadcastPageInner() {
 
   const selectedTemplate = templates.find(t => t.id === selectedTemplateId);
   const headerType = (selectedTemplate?.header_type || (selectedTemplate as any)?.headerType || (selectedTemplate as any)?.header_format || (selectedTemplate as any)?.headerFormat || '').toLowerCase();
-  const requiresMedia = Boolean(headerType && headerType !== 'text' && headerType !== 'none');
+  const isCarouselSelected = headerType === 'carousel' || (Array.isArray(selectedTemplate?.cards) && selectedTemplate.cards.length > 0);
+  const requiresMedia = Boolean(headerType && headerType !== 'text' && headerType !== 'none' && !isCarouselSelected);
   const [selectedMediaType, setSelectedMediaType] = useState<'image' | 'video' | 'document'>('image');
   const [videoAspectRatio, setVideoAspectRatio] = useState<'reels' | 'standard'>('reels');
 
@@ -617,35 +618,33 @@ function NewBroadcastPageInner() {
         </DialogContent>
       </Dialog>
       
-      {/* Main Container */}
-      <div className="w-full px-4 sm:px-8 py-6 pb-24 max-w-7xl mx-auto space-y-6">
+      {/* Main Container — Split Pane on Desktop (Left Form Scrolls, Right Phone Centered & Fixed) */}
+      <div className="w-full max-w-7xl mx-auto px-2 sm:px-4 py-1 lg:h-[calc(100vh-118px)] lg:flex lg:flex-col lg:overflow-hidden space-y-4">
         
-        {/* Top Breadcrumb & Header Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200/80 dark:border-zinc-800">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium">
-              <Link href="/broadcasts" className="hover:text-foreground flex items-center gap-1 transition-colors">
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Campaigns</span>
-              </Link>
-              <span>/</span>
-              <span className="text-foreground font-semibold">New Broadcast</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Create WhatsApp Campaign
-              </h1>
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 font-bold text-[10px] px-2.5 py-0.5 rounded-full">
-                Meta Official Cloud API
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Configure campaign details, select verified audience, schedule delivery speed, and preview message in real-time.
-            </p>
+        {/* Clean Compact Header Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-200/80 dark:border-zinc-800 shrink-0">
+          <div className="flex items-center gap-3 flex-wrap">
+            <Link
+              href="/broadcasts"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Campaigns</span>
+            </Link>
+            <span className="text-slate-300">/</span>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Create Campaign
+            </h1>
+            <Badge
+              variant="outline"
+              className="bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60 font-bold text-[10px] px-2.5 py-0.5 rounded-full"
+            >
+              Meta Cloud API
+            </Badge>
           </div>
           
           {/* Header Action Buttons */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <Button 
               variant="outline" 
               size="sm" 
@@ -664,154 +663,46 @@ function NewBroadcastPageInner() {
               <span>
                 {isProcessing 
                   ? (sendWhen === 'later' ? 'Scheduling...' : 'Dispatching...') 
-                  : (sendWhen === 'later' ? 'Schedule Broadcast' : 'Launch Campaign')}
+                  : (sendWhen === 'later' ? 'Schedule' : 'Launch Campaign')}
               </span>
             </Button>
           </div>
         </div>
 
-        {/* 5-Step Sleek Workflow Guide */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <div className={cn(
-            "p-3 rounded-2xl border transition-all flex items-center gap-3",
-            name.trim() 
-              ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/60" 
-              : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-xs"
-          )}>
-            <div className={cn(
-              "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0",
-              name.trim() ? "bg-emerald-600 text-white" : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300"
-            )}>
-              {name.trim() ? <Check className="h-4 w-4 stroke-[2.5]" /> : "1"}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">1. Title</p>
-              <p className="text-[11px] text-muted-foreground truncate">{name.trim() || 'Name broadcast'}</p>
-            </div>
-          </div>
-
-          <div className={cn(
-            "p-3 rounded-2xl border transition-all flex items-center gap-3",
-            (recipientMode === 'numbers' ? validCount > 0 : !!groupId)
-              ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/60" 
-              : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-xs"
-          )}>
-            <div className={cn(
-              "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0",
-              (recipientMode === 'numbers' ? validCount > 0 : !!groupId) 
-                ? "bg-emerald-600 text-white" 
-                : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300"
-            )}>
-              {(recipientMode === 'numbers' ? validCount > 0 : !!groupId) ? <Check className="h-4 w-4 stroke-[2.5]" /> : "2"}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">2. Audience</p>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {recipientMode === 'numbers' 
-                  ? (validCount > 0 ? `${validCount} Valid` : 'Paste numbers') 
-                  : (groupId ? 'Selected' : 'Choose')}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-2xl border bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-xs flex items-center gap-3">
-            <div className="h-8 w-8 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">
-              3
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">3. Speed</p>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {sendWhen === 'immediately' ? `${sendDelaySeconds}s delay` : 'Scheduled'}
-              </p>
-            </div>
-          </div>
-
-          <div className={cn(
-            "p-3 rounded-2xl border transition-all flex items-center gap-3",
-            selectedTemplate 
-              ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-800/60" 
-              : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-xs"
-          )}>
-            <div className={cn(
-              "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0",
-              selectedTemplate ? "bg-emerald-600 text-white" : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300"
-            )}>
-              {selectedTemplate ? <Check className="h-4 w-4 stroke-[2.5]" /> : "4"}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">4. Template</p>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {selectedTemplate ? selectedTemplate.name : 'Choose template'}
-              </p>
-            </div>
-          </div>
-
-          <div className={cn(
-            "p-3 rounded-2xl border transition-all flex items-center gap-3",
-            autoReplyEnabled
-              ? "bg-amber-50/40 dark:bg-amber-950/20 border-amber-300/80 dark:border-amber-800/60" 
-              : "bg-white dark:bg-zinc-900 border-slate-200/80 dark:border-zinc-800 shadow-xs"
-          )}>
-            <div className={cn(
-              "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center shrink-0",
-              autoReplyEnabled ? "bg-amber-600 text-white" : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300"
-            )}>
-              {autoReplyEnabled ? <Zap className="h-4 w-4 fill-white" /> : "5"}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 dark:text-white truncate">5. Auto-Reply</p>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {autoReplyEnabled ? 'Active (⚡ <300ms)' : 'Disabled'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* 2-Column Responsive Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* 2-Column Split Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
           
-          {/* Left Column: Form & Step Cards (7 cols) */}
-          <div className="lg:col-span-7 space-y-6">
+          {/* Left Column: Independently Scrollable Simple Form (7 cols) */}
+          <div className="lg:col-span-7 lg:h-full lg:overflow-y-auto lg:pr-2 pb-10 space-y-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             
-            {/* Step 1: Campaign Details */}
-            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                    <FileText className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">1. Campaign Details</h2>
-                    <p className="text-[11px] text-muted-foreground">Give your broadcast a recognizable reference name</p>
-                  </div>
+            {/* 1. Campaign Details */}
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-7 w-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                  <FileText className="h-3.5 w-3.5" />
                 </div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  1. Campaign Name <span className="text-rose-500">*</span>
+                </h2>
               </div>
               
-              <div className="space-y-1.5">
-                <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  Campaign Name <span className="text-rose-500">*</span>
-                </Label>
-                <Input 
-                  placeholder="e.g. Diwali Mega Festive Offer, September Newsletter" 
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="bg-slate-50/50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-sm focus-visible:ring-emerald-500 rounded-xl h-11"
-                />
-              </div>
+              <Input 
+                placeholder="e.g. Festive Sale Offer" 
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="bg-slate-50/50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 text-sm focus-visible:ring-emerald-500 rounded-xl h-10"
+              />
             </div>
 
-            {/* Step 2: Target Audience & Smart Numbers */}
-            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-blue-500/10 text-blue-600 flex items-center justify-center font-bold text-xs">
-                    <Users className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">2. Target Audience & Numbers <span className="text-rose-500">*</span></h2>
-                    <p className="text-[11px] text-muted-foreground">Select saved contact tags or paste direct phone numbers</p>
-                  </div>
+            {/* 2. Audience */}
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="h-7 w-7 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+                  <Users className="h-3.5 w-3.5" />
                 </div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  2. Audience <span className="text-rose-500">*</span>
+                </h2>
               </div>
               
               <Tabs value={recipientMode} onValueChange={(v: any) => setRecipientMode(v)} className="w-full">
@@ -949,18 +840,15 @@ function NewBroadcastPageInner() {
               </Tabs>
             </div>
 
-            {/* Step 3: Delivery Schedule & Anti-Ban Speed */}
-            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center font-bold text-xs">
-                    <Clock className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">3. Delivery Schedule & Anti-Ban Speed <span className="text-rose-500">*</span></h2>
-                    <p className="text-[11px] text-muted-foreground">Configure dispatch schedule and protect your WhatsApp number reputation</p>
-                  </div>
+            {/* 3. Schedule & Speed */}
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-7 w-7 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center shrink-0">
+                  <Clock className="h-3.5 w-3.5" />
                 </div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  3. Schedule &amp; Speed <span className="text-rose-500">*</span>
+                </h2>
               </div>
 
               {/* Delivery Timing Options */}
@@ -968,43 +856,33 @@ function NewBroadcastPageInner() {
                 <div 
                   onClick={() => setSendWhen('immediately')}
                   className={cn(
-                    "p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-1.5",
+                    "p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between",
                     sendWhen === 'immediately' 
                       ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-500 ring-1 ring-emerald-500/30 shadow-xs" 
                       : "bg-slate-50/50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 hover:border-slate-300"
                   )}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <Zap className="h-4 w-4 text-emerald-600" />
-                      Send Immediately
-                    </span>
-                    {sendWhen === 'immediately' && <Check className="h-4 w-4 text-emerald-600 stroke-[2.5]" />}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Broadcast dispatches immediately through Meta Cloud API upon launch.
-                  </p>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Zap className="h-4 w-4 text-emerald-600" />
+                    Send Immediately
+                  </span>
+                  {sendWhen === 'immediately' && <Check className="h-4 w-4 text-emerald-600 stroke-[2.5]" />}
                 </div>
 
                 <div 
                   onClick={() => setSendWhen('later')}
                   className={cn(
-                    "p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between space-y-1.5",
+                    "p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between",
                     sendWhen === 'later' 
                       ? "bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-500 ring-1 ring-emerald-500/30 shadow-xs" 
                       : "bg-slate-50/50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 hover:border-slate-300"
                   )}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4 text-indigo-600" />
-                      Schedule for Later
-                    </span>
-                    {sendWhen === 'later' && <Check className="h-4 w-4 text-emerald-600 stroke-[2.5]" />}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    Set a future date and time slot for automated campaign delivery.
-                  </p>
+                  <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Calendar className="h-4 w-4 text-indigo-600" />
+                    Schedule for Later
+                  </span>
+                  {sendWhen === 'later' && <Check className="h-4 w-4 text-emerald-600 stroke-[2.5]" />}
                 </div>
               </div>
 
@@ -1055,18 +933,15 @@ function NewBroadcastPageInner() {
               </div>
             </div>
 
-            {/* Step 4: Template & Dynamic Personalization */}
-            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                    <MessageSquare className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">4. Message Template & Personalization <span className="text-rose-500">*</span></h2>
-                    <p className="text-[11px] text-muted-foreground">Select approved Meta template and map dynamic variables</p>
-                  </div>
+            {/* 4. Message Template */}
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-7 w-7 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                  <MessageSquare className="h-3.5 w-3.5" />
                 </div>
+                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                  4. Message Template <span className="text-rose-500">*</span>
+                </h2>
               </div>
 
               {/* Template Selector */}
@@ -1089,7 +964,13 @@ function NewBroadcastPageInner() {
                                 ? "bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
                                 : "bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-slate-300"
                           )}>
-                            {(selectedTemplate.header_type || '').toLowerCase() === 'video' ? '🎬 Video / Reels' : (selectedTemplate.header_type || '').toLowerCase() === 'image' ? '🖼️ Image' : '📝 Text'}
+                            {(selectedTemplate.header_type || '').toLowerCase() === 'carousel' || (Array.isArray(selectedTemplate.cards) && selectedTemplate.cards.length > 0)
+                              ? '🎠 Carousel'
+                              : (selectedTemplate.header_type || '').toLowerCase() === 'video'
+                              ? '🎬 Video / Reels'
+                              : (selectedTemplate.header_type || '').toLowerCase() === 'image'
+                              ? '🖼️ Image'
+                              : '📝 Text'}
                           </span>
                         </span>
                       ) : undefined}
@@ -1101,7 +982,8 @@ function NewBroadcastPageInner() {
                     )}
                     {templates.map((t, idx) => {
                       const hType = (t.header_type || (t as any).headerType || '').toLowerCase();
-                      const formatBadge = hType === 'video' ? '🎬 Video / Reels' : hType === 'image' ? '🖼️ Image' : hType === 'document' ? '📄 Doc' : '📝 Text';
+                      const isCar = hType === 'carousel' || (Array.isArray(t.cards) && t.cards.length > 0);
+                      const formatBadge = isCar ? '🎠 Carousel' : hType === 'video' ? '🎬 Video / Reels' : hType === 'image' ? '🖼️ Image' : hType === 'document' ? '📄 Doc' : '📝 Text';
                       const itemKey = t.id ? `${t.id}_${idx}` : `tmpl_${t.name}_${t.language || 'en'}_${idx}`;
                       return (
                         <SelectItem key={itemKey} value={t.id} className="text-xs">
@@ -1506,38 +1388,39 @@ function NewBroadcastPageInner() {
                   )}
                 </div>
               ) : selectedTemplate ? (
-                <div className="pt-2">
-                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/70 dark:bg-zinc-950 border border-slate-200/60 dark:border-zinc-800/60 text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span>Template header format: <strong className="text-slate-700 dark:text-slate-300 font-semibold uppercase">{selectedTemplate.header_type || 'Text / None'}</strong></span>
-                    </span>
-                    <span className="text-[11px] text-slate-500">To send images or posters, select a template with Image header (e.g. Kisan Choice).</span>
+                isCarouselSelected ? (
+                  <div className="pt-2">
+                    <div className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-xs">
+                      <span className="flex items-center gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>Carousel Template Ready ({selectedTemplate.cards?.length || 0} Cards)</span>
+                      </span>
+                      <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400">Preview cards on the right →</span>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div className="pt-2">
+                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50/70 dark:bg-zinc-950 border border-slate-200/60 dark:border-zinc-800/60 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1.5">
+                        <Info className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <span>Template header: <strong className="text-slate-700 dark:text-slate-300 font-semibold uppercase">{selectedTemplate.header_type || 'Text'}</strong></span>
+                      </span>
+                    </div>
+                  </div>
+                )
               ) : null}
             </div>
 
-            {/* Step 5: Instant Auto-Reply on Customer Response (Smart Bot) */}
-            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-6 shadow-xs space-y-5">
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800/80 pb-3">
+            {/* 5. Instant Auto-Reply */}
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="h-8 w-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs">
-                    <Zap className="h-4 w-4" />
+                  <div className="h-7 w-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                    <Zap className="h-3.5 w-3.5" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                        5. Instant Auto-Reply on Customer Reply
-                      </h2>
-                      <Badge variant="outline" className="bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-800 text-[10px] font-bold">
-                        Ultra Fast (⚡ &lt;300ms)
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      Automatically send a custom reply whenever any recipient responds to this campaign
-                    </p>
-                  </div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    5. Instant Auto-Reply
+                  </h2>
                 </div>
 
                 <Switch
@@ -1547,29 +1430,20 @@ function NewBroadcastPageInner() {
                 />
               </div>
 
-              {autoReplyEnabled ? (
-                <div className="space-y-3 pt-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                      Custom Instant Reply Message
-                    </Label>
-                    <span className="text-[11px] text-muted-foreground">
-                      Supports dynamic variable: <code className="bg-muted px-1 py-0.5 rounded text-[10px]">&#123;name&#125;</code>
-                    </span>
-                  </div>
+              {autoReplyEnabled && (
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Reply Message (supports <code className="bg-muted px-1 py-0.5 rounded text-[10px]">&#123;name&#125;</code>)
+                  </Label>
 
                   <Textarea
-                    rows={3}
-                    placeholder="e.g. Namaste {name}! Thank you for your reply. Our support team has received your message and will connect with you right away."
+                    rows={2}
+                    placeholder="Thank you for replying! Our team will connect with you shortly."
                     value={autoReplyText}
                     onChange={(e) => setAutoReplyText(e.target.value)}
                     className="bg-slate-50/50 dark:bg-zinc-950 border-slate-200 dark:border-zinc-800 rounded-xl text-xs leading-relaxed"
                   />
                 </div>
-              ) : (
-                <p className="text-xs text-muted-foreground italic">
-                  Instant auto-reply is currently disabled for this broadcast. Inbound replies will only be stored in Inbox.
-                </p>
               )}
             </div>
 
@@ -1598,37 +1472,39 @@ function NewBroadcastPageInner() {
 
           </div>
 
-          {/* Right Column: Realistic Sticky Smartphone Preview (5 cols) */}
-          <div className="lg:col-span-5">
-            <div className="sticky top-6 bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-5 shadow-sm space-y-4">
+          {/* Right Column: Centered Fixed Smartphone Preview (5 cols) */}
+          <div className="lg:col-span-5 lg:h-full lg:flex lg:flex-col lg:items-center lg:overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="w-full max-w-[356px] bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 rounded-3xl p-4 shadow-sm flex flex-col justify-between gap-2.5 my-auto">
               
-              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <Smartphone className="h-4 w-4 text-emerald-600" />
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-zinc-800 pb-2 shrink-0">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 text-emerald-600" />
                   Live WhatsApp Preview
                 </span>
-                <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-1.5">
+                <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-1.5">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  Real-time
+                  Live
                 </span>
               </div>
 
-              {/* Realistic High-End Smartphone Device Mockup */}
-              <WhatsAppPhoneMockup 
-                businessName="Techmine CRM Business"
-                template={selectedTemplate ? {
-                  ...selectedTemplate,
-                  header_type: isCurrentVideo ? 'video' : selectedTemplate.header_type,
-                } : selectedTemplate}
-                bodyText={previewBodyText}
-                headerMediaUrl={headerMediaUrl}
-                videoAspectRatio={videoAspectRatio}
-              />
+              {/* Realistic Smartphone Device Mockup Centered */}
+              <div className="flex justify-center py-1">
+                <WhatsAppPhoneMockup 
+                  businessName="Techmine CRM Business"
+                  template={selectedTemplate ? {
+                    ...selectedTemplate,
+                    header_type: isCurrentVideo ? 'video' : selectedTemplate.header_type,
+                  } : selectedTemplate}
+                  bodyText={previewBodyText}
+                  headerMediaUrl={headerMediaUrl}
+                  videoAspectRatio={videoAspectRatio}
+                />
+              </div>
 
               {/* Campaign Quick Summary & Launch Box */}
-              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2.5">
+              <div className="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2 shrink-0">
                 <div className="flex items-center justify-between text-xs px-1">
-                  <span className="text-muted-foreground font-medium">Ready Recipients:</span>
+                  <span className="text-muted-foreground font-medium">Recipients:</span>
                   <span className="font-bold text-slate-900 dark:text-white">
                     {recipientMode === 'numbers' ? `${validCount} Contacts` : groupId ? 'Group Selected' : 'None Selected'}
                   </span>
@@ -1637,7 +1513,7 @@ function NewBroadcastPageInner() {
                 <Button 
                   onClick={handleSend} 
                   disabled={isProcessing} 
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-11 text-xs shadow-sm rounded-xl transition-all gap-2 active:scale-[0.98]"
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-10 text-xs shadow-sm rounded-xl transition-all gap-2 active:scale-[0.98]"
                 >
                   {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   <span>

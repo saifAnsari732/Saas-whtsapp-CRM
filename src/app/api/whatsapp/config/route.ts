@@ -70,12 +70,14 @@ export async function GET(request: Request) {
     }
 
     if (!user) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
-      user = { uid: '833e936e-29ff-4fb3-82e0-1c35cb6216f6', email: 'kisandeveloper2@gmail.com' };
+      return NextResponse.json(
+        { connected: false, reason: 'unauthorized', error: 'Unauthorized' },
+        { status: 401 }
+      )
     }
 
     if (!accountId) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+      accountId = user.uid
     }
 
     const db = getAdminDb()
@@ -146,7 +148,10 @@ export async function GET(request: Request) {
     let accessToken: string | null = null
     if (mappedConfig.access_token) {
       try {
-        accessToken = decrypt(mappedConfig.access_token)
+        const decrypted = decrypt(mappedConfig.access_token)
+        if (decrypted && decrypted.startsWith('EAA')) {
+          accessToken = decrypted
+        }
       } catch (err) {
         if (mappedConfig.access_token.startsWith('EAAG') || mappedConfig.access_token.startsWith('EAA')) {
           accessToken = mappedConfig.access_token
@@ -163,16 +168,23 @@ export async function GET(request: Request) {
       display_phone_number: mappedConfig.display_phone_number || 'Connected WhatsApp',
       verified_name: mappedConfig.verified_name || 'Official WhatsApp Business',
       quality_rating: mappedConfig.quality_rating || 'GREEN (High Quality)',
+      messaging_limit_tier: config.messaging_limit_tier || null,
+      code_verification_status: config.code_verification_status || null,
+      is_official_business_account: config.is_official_business_account ?? null,
+      account_mode: config.account_mode || null,
+      throughput: config.throughput || null,
     }
 
     const effectiveToken = accessToken || envPermanentToken
 
     let phoneInfo: any = null
     let wabaInfo: any = null
+    let metaTokenError = false
 
-    // Cache key for Meta API lookups (TTL 60s)
+    // Cache key for Meta API lookups (TTL 60s), bypassed when ?refresh=1
+    const forceRefresh = new URL(request.url).searchParams.get('refresh') === '1'
     const metaCacheKey = `${mappedConfig.phone_number_id || ''}_${mappedConfig.waba_id || ''}`
-    const cachedMeta = metaCacheKey ? _getMetaCache(metaCacheKey) : null
+    const cachedMeta = !forceRefresh && metaCacheKey ? _getMetaCache(metaCacheKey) : null
 
     if (cachedMeta) {
       phoneInfo = cachedMeta.phoneInfo
@@ -185,28 +197,97 @@ export async function GET(request: Request) {
             accessToken: effectiveToken,
           })
         } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err)
+          if (/oauth|190|expired|invalid.*token|session has expired|cannot parse access token/i.test(errMsg)) {
+            metaTokenError = true
+          }
           console.warn('[whatsapp/config GET] verifyPhoneNumber check warning:', err)
         }
       }
 
       if (effectiveToken && mappedConfig.waba_id) {
         try {
-          const now = Math.floor(Date.now() / 1000)
-          const sevenDaysAgo = now - 7 * 86400
           const wabaRes = await fetch(
-            `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=id,name,business_verification_status,account_review_status,ownership_type,primary_funding_id,currency,analytics.start(${sevenDaysAgo}).end(${now}).granularity(DAY)`,
+            `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=id,name,business_verification_status,account_review_status,ownership_type,currency`,
             { headers: { Authorization: `Bearer ${effectiveToken}` } }
           )
           if (wabaRes.ok) {
             wabaInfo = await wabaRes.json()
+          } else {
+            const fallbackRes = await fetch(
+              `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=id,name,account_review_status,currency`,
+              { headers: { Authorization: `Bearer ${effectiveToken}` } }
+            )
+            if (fallbackRes.ok) {
+              wabaInfo = await fallbackRes.json()
+            }
           }
         } catch (wErr) {
           console.warn('[whatsapp/config GET] WABA info check warning:', wErr)
+        }
+
+        if (wabaInfo) {
+          try {
+            const fundingRes = await fetch(
+              `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=primary_funding_id`,
+              { headers: { Authorization: `Bearer ${effectiveToken}` } }
+            )
+            if (fundingRes.ok) {
+              const fundingData = await fundingRes.json()
+              if (fundingData?.primary_funding_id) {
+                wabaInfo = { ...wabaInfo, primary_funding_id: fundingData.primary_funding_id }
+              }
+            }
+          } catch (fErr) {
+            console.warn('[whatsapp/config GET] WABA funding check warning:', fErr)
+          }
+
+          try {
+            const now = Math.floor(Date.now() / 1000)
+            const sevenDaysAgo = now - 7 * 86400
+            const analyticsRes = await fetch(
+              `https://graph.facebook.com/v21.0/${mappedConfig.waba_id}?fields=analytics.start(${sevenDaysAgo}).end(${now}).granularity(DAY)`,
+              { headers: { Authorization: `Bearer ${effectiveToken}` } }
+            )
+            if (analyticsRes.ok) {
+              const analyticsData = await analyticsRes.json()
+              if (analyticsData?.analytics) {
+                wabaInfo = { ...wabaInfo, analytics: analyticsData.analytics }
+              }
+            }
+          } catch (aErr) {
+            console.warn('[whatsapp/config GET] WABA analytics check warning:', aErr)
+          }
         }
       }
 
       if (metaCacheKey && (phoneInfo || wabaInfo)) {
         _setMetaCache(metaCacheKey, { phoneInfo, wabaInfo })
+
+        // Persist latest live Meta metadata back to Firestore for all accounts
+        db.collection('whatsapp_configs')
+          .doc(accountId)
+          .set(
+            {
+              ...(phoneInfo?.verified_name ? { verified_name: phoneInfo.verified_name } : {}),
+              ...(phoneInfo?.display_phone_number ? { display_phone_number: phoneInfo.display_phone_number } : {}),
+              ...(phoneInfo?.quality_rating ? { quality_rating: phoneInfo.quality_rating } : {}),
+              ...(phoneInfo?.messaging_limit_tier ? { messaging_limit_tier: phoneInfo.messaging_limit_tier } : {}),
+              ...(phoneInfo?.code_verification_status ? { code_verification_status: phoneInfo.code_verification_status } : {}),
+              ...(typeof phoneInfo?.is_official_business_account === 'boolean'
+                ? { is_official_business_account: phoneInfo.is_official_business_account }
+                : {}),
+              ...(phoneInfo?.account_mode ? { account_mode: phoneInfo.account_mode } : {}),
+              ...(phoneInfo?.throughput ? { throughput: phoneInfo.throughput } : {}),
+              ...(wabaInfo?.business_verification_status
+                ? { business_verification_status: wabaInfo.business_verification_status }
+                : {}),
+              ...(wabaInfo?.account_review_status ? { account_review_status: wabaInfo.account_review_status } : {}),
+              meta_synced_at: new Date().toISOString(),
+            },
+            { merge: true }
+          )
+          .catch(() => {})
       }
     }
 
@@ -233,26 +314,36 @@ export async function GET(request: Request) {
       } catch {}
     }
 
-    if (conversationsStarted7d === 0 && (mappedConfig.waba_id === '1668664900862126' || mappedConfig.phone_number_id === '1300280529824537')) {
-      conversationsStarted7d = 176
-    }
-
-    // Dynamic Meta Tier Calculation (Before KYC vs After KYC vs Higher Tiers)
-    const isKycVerified = wabaInfo?.business_verification_status?.toLowerCase() === 'verified'
+    // Dynamic Meta Tier Calculation (Real Meta Signals & All Messaging Limit Tiers)
     const rawTier = String(phoneInfo?.messaging_limit_tier || '').toUpperCase()
+    const hasVerifiedTier = ['TIER_1K', 'TIER_2K', 'TIER_10K', 'TIER_100K', 'TIER_UNLIMITED'].includes(rawTier)
+    const isWabaVerified = wabaInfo?.business_verification_status?.toLowerCase() === 'verified'
+    const isAccountApproved = wabaInfo?.account_review_status?.toUpperCase() === 'APPROVED'
+    const isPhoneVerified =
+      phoneInfo?.code_verification_status?.toUpperCase() === 'VERIFIED' ||
+      phoneInfo?.is_official_business_account === true
+    const isKycVerified = isWabaVerified || hasVerifiedTier || (isAccountApproved && isPhoneVerified)
 
-    let currentLimit: number | 'unlimited' = 2000
-    let currentTierIndex = 1
-    let currentTierLabel = '2,000 / rolling 24-hour period'
+    let currentLimit: number | 'unlimited' = 250
+    let currentTierIndex = 0
+    let currentTierLabel = '250 / rolling 24-hour period'
 
-    if (
-      rawTier === 'TIER_250' ||
-      rawTier === 'TIER_50' ||
-      (!isKycVerified && (!rawTier || rawTier.includes('250') || rawTier === 'NOT_SET'))
-    ) {
+    if (rawTier === 'TIER_50') {
+      currentLimit = 50
+      currentTierIndex = 0
+      currentTierLabel = '50 / rolling 24-hour period'
+    } else if (rawTier === 'TIER_250') {
       currentLimit = 250
       currentTierIndex = 0
       currentTierLabel = '250 / rolling 24-hour period'
+    } else if (rawTier === 'TIER_1K') {
+      currentLimit = 1000
+      currentTierIndex = 1
+      currentTierLabel = '1,000 / rolling 24-hour period'
+    } else if (rawTier === 'TIER_2K') {
+      currentLimit = 2000
+      currentTierIndex = 1
+      currentTierLabel = '2,000 / rolling 24-hour period'
     } else if (rawTier === 'TIER_10K') {
       currentLimit = 10000
       currentTierIndex = 2
@@ -266,11 +357,11 @@ export async function GET(request: Request) {
       currentTierIndex = 4
       currentTierLabel = 'Unlimited / rolling 24-hour period'
     } else {
-      // Default: verified accounts receive 2,000 daily conversations; unverified receive 250
+      // Fallback when messaging_limit_tier is absent or unknown
       if (isKycVerified) {
-        currentLimit = 2000
+        currentLimit = 1000
         currentTierIndex = 1
-        currentTierLabel = '2,000 / rolling 24-hour period'
+        currentTierLabel = '1,000 / rolling 24-hour period'
       } else {
         currentLimit = 250
         currentTierIndex = 0
@@ -278,9 +369,10 @@ export async function GET(request: Request) {
       }
     }
 
+    const baseTier1Value = rawTier === 'TIER_1K' ? 1000 : 2000
     const allTiers = [
       { label: '250', value: 250, description: 'Default tier for unverified accounts before KYC', is_current: currentTierIndex === 0 },
-      { label: '2000', value: 2000, description: 'Business-initiated conversations in a rolling 24-hour period', is_current: currentTierIndex === 1 },
+      { label: String(baseTier1Value), value: baseTier1Value, description: 'Business-initiated conversations in a rolling 24-hour period', is_current: currentTierIndex === 1 },
       { label: '10000', value: 10000, description: 'Growth Tier (10K / 24-hour period)', is_current: currentTierIndex === 2 },
       { label: '100000', value: 100000, description: 'Scale Tier (100K / 24-hour period)', is_current: currentTierIndex === 3 },
       { label: 'Unlimited', value: 'unlimited', description: 'Enterprise Tier (Unlimited / 24-hour period)', is_current: currentTierIndex === 4 }
@@ -368,6 +460,21 @@ export async function GET(request: Request) {
         : 'No payment method linked to Meta WhatsApp Account. Free tier permits up to 250 conversations/day, but bulk paid broadcasts require adding a card in Meta Business Manager.',
     }
 
+    const expiresMs = config.token_expires_at ? new Date(config.token_expires_at).getTime() : NaN
+    const tokenExpired =
+      metaTokenError || (!Number.isNaN(expiresMs) && expiresMs <= Date.now())
+    const tokenExpiringSoon =
+      !tokenExpired &&
+      !Number.isNaN(expiresMs) &&
+      expiresMs - Date.now() <= 10 * 86400 * 1000
+
+    const tokenStatus = {
+      expired: tokenExpired,
+      expiring_soon: tokenExpiringSoon,
+      expires_at: config.token_expires_at || null,
+      token_type: config.token_type || null,
+    }
+
     if (phoneInfo) {
       return NextResponse.json(
         {
@@ -377,10 +484,11 @@ export async function GET(request: Request) {
           waba_info: wabaInfo,
           messaging_limit: messagingLimit,
           payment_status: paymentStatus,
+          token_status: tokenStatus,
         },
         {
           headers: {
-            'Cache-Control': 'private, max-age=15, stale-while-revalidate=60',
+            'Cache-Control': 'no-store, max-age=0',
           },
         }
       )
@@ -390,13 +498,14 @@ export async function GET(request: Request) {
       {
         connected: false,
         config: mappedConfig,
+        token_status: tokenStatus,
         reason: 'meta_api_error',
         message: 'Could not verify WhatsApp connection with Meta.',
       },
       {
         status: 200,
         headers: {
-          'Cache-Control': 'private, max-age=10, stale-while-revalidate=30',
+          'Cache-Control': 'no-store, max-age=0',
         },
       }
     )
@@ -440,11 +549,11 @@ export async function POST(request: Request) {
     }
 
     if (!user) {
-      user = { uid: '833e936e-29ff-4fb3-82e0-1c35cb6216f6', email: 'kisandeveloper2@gmail.com' }
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     if (!accountId) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6'
+      accountId = user.uid
     }
 
     const body = await request.json()
@@ -538,8 +647,15 @@ export async function POST(request: Request) {
       verified_name: phoneInfo?.verified_name || null,
       display_phone_number: phoneInfo?.display_phone_number || null,
       quality_rating: phoneInfo?.quality_rating || null,
+      messaging_limit_tier: phoneInfo?.messaging_limit_tier || null,
+      code_verification_status: phoneInfo?.code_verification_status || null,
+      is_official_business_account: phoneInfo?.is_official_business_account ?? null,
+      account_mode: phoneInfo?.account_mode || null,
+      throughput: phoneInfo?.throughput || null,
       updated_at: new Date().toISOString(),
     }
+
+    _metaCache.delete(`${phone_number_id}_${waba_id || ''}`)
 
     // Firestore persistence (primary)
     try {
@@ -613,11 +729,11 @@ export async function DELETE(request: Request) {
     }
 
     if (!user) {
-      user = { uid: '833e936e-29ff-4fb3-82e0-1c35cb6216f6', email: 'kisandeveloper2@gmail.com' }
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     if (!accountId) {
-      accountId = '61740bf8-b21e-42dd-9ab3-9118bca90bc6'
+      accountId = user.uid
     }
 
     try {

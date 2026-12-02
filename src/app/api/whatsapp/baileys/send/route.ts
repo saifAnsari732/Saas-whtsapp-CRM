@@ -1,4 +1,5 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { sendTextMessage, sendTemplateMessage } from "@/lib/whatsapp/meta-api";
@@ -7,9 +8,13 @@ import fs from "fs";
 
 export async function POST(request: Request) {
   try {
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { userId, accountId } = await getCoexistenceUser(request);
     const user = { id: userId };
-    const effectiveAccountId = accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    const effectiveAccountId = accountId || accCtx.user.uid;
     const supabase = await createClient();
 
     const body = await request.json();
@@ -137,8 +142,6 @@ export async function POST(request: Request) {
       const storeKeys = Array.from(new Set([
         user.id,
         effectiveAccountId,
-        '61740bf8-b21e-42dd-9ab3-9118bca90bc6',
-        '833e936e-29ff-4fb3-82e0-1c35cb6216f6'
       ]));
 
       for (const k of storeKeys) {

@@ -1,4 +1,5 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { NextResponse } from 'next/server';
 import { jidNormalizedUser } from '@whiskeysockets/baileys';
 import { getSessionPaths } from '@/lib/whatsapp/baileys';
@@ -10,9 +11,13 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, { params }: { params: Promise<{ jid: string }> }) {
   try {
+    const accCtx = await getAccountContext(req as any);
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { userId, accountId } = await getCoexistenceUser(req);
     const user = { id: userId };
-    const effectiveAccountId = accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    const effectiveAccountId = accountId || accCtx.user.uid;
 
     const { jid } = await params;
     const decodedJid = decodeURIComponent(jid);
@@ -72,23 +77,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ jid: str
       }
     }
 
-    // 2. Check disk file stores across all possible session keys
+    // 2. Check disk file stores strictly scoped to this authenticated user/account
     const candidateFiles = [
       getSessionPaths(user.id).storeFile,
       `baileys_store_${user.id}.json`,
-      `baileys_store_833e936e-29ff-4fb3-82e0-1c35cb6216f6.json`,
       `baileys_store_${effectiveAccountId}.json`,
-      'baileys_store_61740bf8-b21e-42dd-9ab3-9118bca90bc6.json',
     ];
-    try {
-      const baseDir = process.env.TMPDIR || os.tmpdir();
-      if (fs.existsSync(baseDir)) {
-        const tmpFiles = fs.readdirSync(baseDir).filter(f => f.startsWith('baileys_store_') && f.endsWith('.json')).map(f => path.join(baseDir, f));
-        candidateFiles.push(...tmpFiles);
-      }
-      const files = fs.readdirSync(process.cwd()).filter(f => f.startsWith('baileys_store_') && f.endsWith('.json'));
-      candidateFiles.push(...files);
-    } catch {}
 
     for (const storeFile of Array.from(new Set(candidateFiles))) {
       if (fs.existsSync(storeFile)) {

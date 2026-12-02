@@ -10,7 +10,10 @@ export async function POST(
 ) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
     const { contactId } = await params;
 
     const body = await request.json().catch(() => ({}));
@@ -56,7 +59,10 @@ export async function DELETE(
 ) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
     const { contactId } = await params;
 
     const body = await request.json().catch(() => ({}));

@@ -1,4 +1,5 @@
 import { getCoexistenceUser } from '@/lib/whatsapp/coexistence-auth';
+import { getAccountContext } from '@/lib/firebase/auth-helper';
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { connectToWhatsApp, getSessionPaths } from "@/lib/whatsapp/baileys";
@@ -31,10 +32,14 @@ const CHAT_CACHE_TTL_MS = 20000; // 20s TTL for fast fresh retrieval
 export async function GET(request: Request) {
   let currentUserId: string | null = null;
   try {
+    const accCtx = await getAccountContext(request as any);
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
     const { userId, accountId } = await getCoexistenceUser(request);
     currentUserId = userId;
     const user = { id: userId };
-    const effectiveAccountId = accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    const effectiveAccountId = accountId || accCtx.user.uid;
     const supabase = await createClient();
 
     const { searchParams } = new URL(request.url);

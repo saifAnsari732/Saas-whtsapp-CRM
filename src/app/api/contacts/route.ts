@@ -8,7 +8,10 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
     const fDb = getAdminDb();
     if (!fDb) {
@@ -79,7 +82,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
     const userId = accCtx?.user?.uid || 'system';
 
     const body = await request.json();
@@ -171,7 +177,10 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     const accCtx = await getAccountContext(request as any);
-    const accountId = accCtx?.accountId || '61740bf8-b21e-42dd-9ab3-9118bca90bc6';
+    if (!accCtx?.user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+    const accountId = accCtx.accountId || accCtx.user.uid;
 
     const url = new URL(request.url);
     const queryId = url.searchParams.get('id');

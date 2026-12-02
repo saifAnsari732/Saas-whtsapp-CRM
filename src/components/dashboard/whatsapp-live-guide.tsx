@@ -9,19 +9,17 @@ import {
   HelpCircle, 
   LogOut, 
   AlertTriangle, 
-  MessageSquare, 
-  Radio, 
-  Smartphone, 
   ExternalLink, 
   ChevronDown, 
   ChevronUp, 
   Loader2, 
   FileCheck, 
-  Building2 
+  Building2,
+  CreditCard,
+  RefreshCw
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
 import { BusinessKYCModal } from "@/components/dashboard/business-kyc-modal";
 
 interface WhatsAppLiveGuideProps {
@@ -67,6 +65,17 @@ interface WhatsAppLiveGuideProps {
         description: string;
       };
     };
+    payment_status?: {
+      has_payment_method?: boolean;
+      payment_settings_url?: string;
+      message?: string;
+    };
+    token_status?: {
+      expired?: boolean;
+      expiring_soon?: boolean;
+      expires_at?: string | null;
+      token_type?: string | null;
+    };
   };
   onDisconnectSuccess: () => void;
   onRefresh?: () => void;
@@ -82,7 +91,13 @@ export function WhatsAppLiveGuide({ waConfig, onDisconnectSuccess, onRefresh }: 
   const verifiedName = phoneInfo?.verified_name || "Official WhatsApp Business";
   const displayNumber = phoneInfo?.display_phone_number || "";
   const quality = phoneInfo?.quality_rating || "GREEN";
-  const throughputLevel = phoneInfo?.throughput?.level || "STANDARD (80 msg/sec)";
+  const rawThroughput = String(phoneInfo?.throughput?.level || "").toUpperCase();
+  const throughputLevel =
+    rawThroughput === "HIGH"
+      ? "1,000 msg/sec"
+      : rawThroughput === "STANDARD" || !rawThroughput
+      ? "80 msg/sec"
+      : rawThroughput;
 
   // Official Meta WhatsApp Manager Live Limit Data
   const messagingLimit = waConfig.messaging_limit;
@@ -127,96 +142,119 @@ export function WhatsAppLiveGuide({ waConfig, onDisconnectSuccess, onRefresh }: 
     }
   };
 
+  const paymentStatus = waConfig.payment_status;
+  const tokenStatus = waConfig.token_status;
+
   return (
     <div className="space-y-4">
+      {(tokenStatus?.expired || tokenStatus?.expiring_soon) && (
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
+            <span>
+              {tokenStatus.expired
+                ? "Your Meta WhatsApp access token has expired or been revoked. Your CRM data is safe — reconnect to resume messaging."
+                : `Your Meta WhatsApp access token expires soon${tokenStatus.expires_at ? ` (${new Date(tokenStatus.expires_at).toLocaleDateString()})` : ""}. Reconnect in 1 click to avoid interruption.`}
+            </span>
+          </div>
+          <a
+            href="/settings?tab=whatsapp"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white shrink-0 transition-colors"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Reconnect WhatsApp
+          </a>
+        </div>
+      )}
+
       {/* Main Connected Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-card border border-emerald-500/25 dark:from-emerald-950/70 dark:via-teal-950/50 dark:to-slate-900/90 p-6 sm:p-7 text-foreground shadow-md backdrop-blur-xs">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500/[0.06] via-card to-card border border-border/80 p-5 sm:p-6 text-foreground shadow-xs">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3">
-            {/* Live Badge & Actions */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400 backdrop-blur-md">
+          <div className="space-y-3.5">
+            {/* Status Pills */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 border border-emerald-500/25 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-                Meta WhatsApp Cloud API Active & Verified
+                Meta Cloud API Active
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-muted border border-border px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted/70 border border-border/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 Official API v21.0
               </span>
               {isKycVerified ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-500/12 border border-blue-500/25 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300">
                   <FileCheck className="h-3.5 w-3.5" />
                   Meta KYC Verified
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 border border-amber-500/25 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   KYC Pending (250 Limit)
                 </span>
               )}
             </div>
 
-            {/* Title & Account Name */}
+            {/* Title & Live Meta Details */}
             <div>
-              <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight flex items-center gap-2">
+              <h2 className="text-lg sm:text-xl font-bold text-foreground tracking-tight flex items-center gap-2">
                 <span>{verifiedName}</span>
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <CheckCircle2 className="h-4.5 w-4.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               </h2>
-              <p className="mt-1 text-xs sm:text-sm text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span>Phone: <strong className="text-foreground font-mono">{displayNumber}</strong></span>
-                <span>•</span>
-                <span>Quality: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">{quality.includes("GREEN") ? "GREEN (High Quality)" : quality}</strong></span>
-                <span>•</span>
-                <span>Current Limit: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">{currentLimitFormatted} / rolling 24-hr</strong></span>
-                <span>•</span>
-                <span>Speed: <strong className="text-foreground font-semibold">{throughputLevel}</strong></span>
-              </p>
+              <div className="mt-1.5 text-xs sm:text-[13px] text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span>
+                  Phone: <strong className="text-foreground font-medium font-mono">{displayNumber || "—"}</strong>
+                </span>
+                <span className="text-border">•</span>
+                <span>
+                  Quality: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">{quality.includes("GREEN") ? "HIGH (Green)" : quality}</strong>
+                </span>
+                <span className="text-border">•</span>
+                <span>
+                  Daily Limit: <strong className="text-emerald-600 dark:text-emerald-400 font-semibold">{currentLimitFormatted} / 24h</strong>
+                </span>
+                <span className="text-border">•</span>
+                <span>
+                  Speed: <strong className="text-foreground font-semibold">{throughputLevel}</strong>
+                </span>
+              </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="pt-2 flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/inbox"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-sm transition-all active:scale-95"
-              >
-                <MessageSquare className="h-4 w-4" />
-                Open Live Inbox
-              </Link>
-              <Link
-                href="/broadcasts/new"
-                className="inline-flex items-center gap-2 rounded-xl bg-card hover:bg-accent border border-border px-4 py-2 text-xs sm:text-sm font-bold text-foreground shadow-xs transition-all active:scale-95"
-              >
-                <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Send Campaign
-              </Link>
+            {/* Clean Account Actions */}
+            <div className="pt-1 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => setShowKycModal(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs transition-all active:scale-95"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all active:scale-95"
               >
-                <Building2 className="h-4 w-4" />
+                <Building2 className="h-3.5 w-3.5" />
                 Business KYC & Limits
               </button>
-              <Link
-                href="/dashboard/coexistence"
-                className="inline-flex items-center gap-2 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 border border-purple-500/30 px-4 py-2 text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-300 shadow-xs transition-all active:scale-95"
-              >
-                <Smartphone className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-                AI Auto-Reply & Flows
-              </Link>
+              {paymentStatus && !paymentStatus.has_payment_method && paymentStatus.payment_settings_url && (
+                <a
+                  href={paymentStatus.payment_settings_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-all active:scale-95"
+                  title={paymentStatus.message || "Add a payment card in Meta Business Billing Hub"}
+                >
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Add Meta Billing Card
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
               <button
                 onClick={() => setShowFullGuide(!showFullGuide)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-muted hover:bg-muted/80 border border-border text-foreground px-3.5 py-2 text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-muted/60 hover:bg-muted border border-border/80 text-foreground px-3.5 py-2 text-xs font-medium transition-colors"
               >
                 <HelpCircle className="h-3.5 w-3.5 text-amber-500" />
-                {showFullGuide ? "Hide Messaging Limits View" : "View Meta Messaging Limits"}
+                {showFullGuide ? "Hide Messaging Limits" : "View Meta Messaging Limits"}
                 {showFullGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
               </button>
               <button
                 onClick={() => setShowDisconnectModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 dark:hover:text-rose-200 px-3 py-2 text-xs font-semibold transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-500/10 dark:text-rose-400 dark:hover:text-rose-200 px-3 py-2 text-xs font-medium transition-colors"
                 title="Disconnect WhatsApp API"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -226,35 +264,35 @@ export function WhatsAppLiveGuide({ waConfig, onDisconnectSuccess, onRefresh }: 
           </div>
 
           {/* Quick Status KPI Cards */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 shrink-0 lg:w-72">
-            <div className="p-3 rounded-xl bg-card/80 border border-border/70 shadow-2xs backdrop-blur-xs">
+          <div className="grid grid-cols-2 gap-2.5 shrink-0 lg:w-72">
+            <div className="p-3.5 rounded-xl bg-card border border-border/80 shadow-xs">
               <div className="text-[11px] text-muted-foreground font-medium">Inbound Messages</div>
-              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
+              <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Unlimited Free
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-card/80 border border-border/70 shadow-2xs backdrop-blur-xs">
+            <div className="p-3.5 rounded-xl bg-card border border-border/80 shadow-xs">
               <div className="text-[11px] text-muted-foreground font-medium">Daily Outbound Limit</div>
-              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-0.5">
+              <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5 mt-1">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 {currentLimitFormatted} / 24h
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-card/80 border border-border/70 shadow-2xs backdrop-blur-xs">
+            <div className="p-3.5 rounded-xl bg-card border border-border/80 shadow-xs">
               <div className="text-[11px] text-muted-foreground font-medium">Quality Rating</div>
-              <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 flex items-center gap-1">
+              <div className="text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />
                 {quality.includes("GREEN") ? "HIGH (Green)" : quality}
               </div>
             </div>
-            <div className="p-3 rounded-xl bg-card/80 border border-border/70 shadow-2xs backdrop-blur-xs">
+            <div className="p-3.5 rounded-xl bg-card border border-border/80 shadow-xs">
               <div className="text-[11px] text-muted-foreground font-medium">Throughput Speed</div>
-              <div className="text-sm font-bold text-foreground mt-0.5">80 msg/sec</div>
+              <div className="text-sm font-semibold text-foreground mt-1">{throughputLevel}</div>
             </div>
           </div>
         </div>
-        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
+        <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-500/8 blur-3xl pointer-events-none" />
       </div>
 
       {/* Meta WhatsApp Manager Official Messaging Limits View */}
