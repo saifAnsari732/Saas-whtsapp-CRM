@@ -30,14 +30,33 @@ export interface MetaPhoneInfo {
 }
 
 interface MetaErrorResponse {
-  error?: { message?: string; code?: number; type?: string }
+  error?: {
+    message?: string;
+    code?: number;
+    error_subcode?: number;
+    type?: string;
+    error_user_title?: string;
+    error_user_msg?: string;
+    error_data?: { details?: string };
+  };
 }
 
 async function throwMetaError(response: Response, fallback: string): Promise<never> {
   let message = fallback
   try {
     const data = (await response.json()) as MetaErrorResponse
-    if (data.error?.message) message = data.error.message
+    const err = data.error
+    if (err) {
+      const parts = [
+        err.error_user_title,
+        err.error_user_msg || err.message,
+        err.error_data?.details,
+      ].filter((p): p is string => Boolean(p && p.trim()))
+      if (parts.length > 0) {
+        // Deduplicate identical messages while keeping helpful user details
+        message = Array.from(new Set(parts)).join(' — ')
+      }
+    }
   } catch {
     // response body wasn't JSON — keep the fallback
   }

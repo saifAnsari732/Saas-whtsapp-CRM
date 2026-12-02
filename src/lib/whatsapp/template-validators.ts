@@ -330,6 +330,16 @@ export function validateTemplatePayload(payload: TemplatePayload): {
     if (!payload.cards || payload.cards.length < 2 || payload.cards.length > 10) {
       throw new Error('Carousel templates must have between 2 and 10 cards.');
     }
+    if (payload.buttons && payload.buttons.length > 2) {
+      throw new Error(
+        `Meta Carousel templates allow a maximum of 2 buttons per card (got ${payload.buttons.length}). Remove extra buttons before submitting.`,
+      );
+    }
+    if (payload.buttons?.some((b) => b.type === 'COPY_CODE')) {
+      throw new Error(
+        'Meta Carousel cards only support QUICK_REPLY, URL, and PHONE_NUMBER buttons (COPY_CODE is not supported).',
+      );
+    }
     // Meta requires all cards to have identical buttons (type & sequence).
     // Our UI enforces global buttons for the carousel, so validateButtons runs once on payload.buttons.
     validateButtons(payload.buttons);

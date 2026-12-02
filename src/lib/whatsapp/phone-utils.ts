@@ -30,50 +30,54 @@ export function cleanRawPhone(raw: string): string {
  * 7. Already has 91: "919511450914" -> "919511450914" (never duplicates to 9191)
  * 8. International E.164 (US, UK, etc.): "+14155552671" -> "14155552671"
  */
+/**
+ * Normalize India (+91), Saudi Arabia (+966), and UAE (+971) exit/trunk typos
+ * (00<code>, 0<code>, doubled country code, or trunk 0 inserted after country code).
+ */
+function normalizeRegionalDigits(digits: string): string | null {
+  // India (+91): 10-digit mobiles starting with 6-9
+  if (/^9191[6-9]\d{9}$/.test(digits)) return digits.slice(2);
+  if (/^0091[6-9]\d{9}$/.test(digits)) return digits.slice(2);
+  if (/^091[6-9]\d{9}$/.test(digits)) return digits.slice(1);
+  if (/^910[6-9]\d{9}$/.test(digits)) return '91' + digits.slice(3);
+  if (/^0[6-9]\d{9}$/.test(digits)) return '91' + digits.slice(1);
+  if (/^[6-9]\d{9}$/.test(digits)) return '91' + digits;
+  if (/^91[6-9]\d{9}$/.test(digits)) return digits;
+
+  // Saudi Arabia (+966) and UAE (+971): 8-9 digit subscriber numbers after country code
+  for (const cc of ['966', '971'] as const) {
+    if (digits.startsWith(`${cc}${cc}`) && digits.length >= cc.length * 2 + 8) {
+      return digits.slice(cc.length);
+    }
+    if (digits.startsWith(`00${cc}`) && digits.length >= 2 + cc.length + 8) {
+      return digits.slice(2);
+    }
+    if (digits.startsWith(`0${cc}`) && digits.length >= 1 + cc.length + 8) {
+      return digits.slice(1);
+    }
+    if (digits.startsWith(`${cc}0`) && digits.length >= cc.length + 1 + 8) {
+      return cc + digits.slice(cc.length + 1);
+    }
+    if (digits.startsWith(cc) && digits.length >= cc.length + 8 && digits.length <= cc.length + 9) {
+      return digits;
+    }
+  }
+
+  return null;
+}
+
 export function sanitizePhoneForMeta(phone: string): string {
   if (!phone) return '';
   
   const cleaned = cleanRawPhone(phone);
-  let digits = cleaned.replace(/\D/g, '');
+  const digits = cleaned.replace(/\D/g, '');
 
   if (!digits) return '';
 
-  // 1. Accidental double Indian country code prefix: e.g. 91919876543210 (14 digits)
-  if (/^9191[6-9]\d{9}$/.test(digits)) {
-    return digits.slice(2);
-  }
+  const regional = normalizeRegionalDigits(digits);
+  if (regional) return regional;
 
-  // 2. International exit prefix: e.g. 00919876543210 (14 digits)
-  if (/^0091[6-9]\d{9}$/.test(digits)) {
-    return digits.slice(2);
-  }
-
-  // 3. Leading zero before country code: e.g. 0919876543210 (13 digits)
-  if (/^091[6-9]\d{9}$/.test(digits)) {
-    return digits.slice(1);
-  }
-
-  // 4. Trunk 0 inserted after country code 91: e.g. 9109876543210 (13 digits)
-  if (/^910[6-9]\d{9}$/.test(digits)) {
-    return '91' + digits.slice(3);
-  }
-
-  // 5. Domestic 11 digits starting with 0 followed by 6-9: e.g. 09876543210
-  if (/^0[6-9]\d{9}$/.test(digits)) {
-    return '91' + digits.slice(1);
-  }
-
-  // 6. Domestic 10-digit Indian mobile without country code: e.g. 9876543210
-  if (/^[6-9]\d{9}$/.test(digits)) {
-    return '91' + digits;
-  }
-
-  // 7. Standard 12-digit Indian mobile with 91: e.g. 919876543210
-  if (/^91[6-9]\d{9}$/.test(digits)) {
-    return digits;
-  }
-
-  // 8. General international E.164 (7-15 digits starting with non-zero)
+  // General international E.164 (7-15 digits starting with non-zero)
   return digits;
 }
 
@@ -109,12 +113,17 @@ export function sanitizeTemplatePhoneNumber(phone: string): string {
 
   // If phone explicitly starts with '+', respect the country code
   if (cleaned.startsWith('+')) {
-    // 1. Explicit Indian country code +91
-    if (cleaned.startsWith('+91')) {
-      if (/^9191\d{8,10}$/.test(digits)) {
+    // 1. Explicit Indian (+91), Saudi (+966), or UAE (+971) country code
+    if (
+      cleaned.startsWith('+91') ||
+      cleaned.startsWith('+966') ||
+      cleaned.startsWith('+971')
+    ) {
+      if (cleaned.startsWith('+91') && /^9191\d{8,10}$/.test(digits)) {
         return `+${digits.slice(2)}`;
       }
-      return `+${digits}`;
+      const regional = normalizeRegionalDigits(digits);
+      return `+${regional || digits}`;
     }
     // 2. Explicit North American or other country code (e.g. +1 800..., +1 860..., +44...)
     // Keep exactly as provided so North American (+1) toll-free or international numbers are not corrupted!
@@ -138,17 +147,13 @@ export function sanitizeTemplatePhoneNumber(phone: string): string {
     return `+91${digits}`;
   }
 
-  // 6. Domestic 10-digit Indian mobile (starts with 6-9)
-  if (/^[6-9]\d{9}$/.test(digits)) {
-    return `+91${digits}`;
+  // 6. Regional normalization for India (+91), Saudi Arabia (+966), and UAE (+971)
+  const regional = normalizeRegionalDigits(digits);
+  if (regional) {
+    return `+${regional}`;
   }
 
-  // 7. 12-digit Indian number starting with 91
-  if (/^91[6-9]\d{9}$/.test(digits)) {
-    return `+${digits}`;
-  }
-
-  // 8. General international number
+  // 7. General international number
   return `+${digits}`;
 }
 

@@ -123,4 +123,16 @@ describe('sanitizeTemplatePhoneNumber', () => {
     expect(sanitizeTemplatePhoneNumber('+18008890860')).toBe('+18008890860');
     expect(sanitizeTemplatePhoneNumber('+18601234567')).toBe('+18601234567');
   });
+
+  it('supports and normalizes Saudi Arabia (+966) and UAE (+971) numbers cleanly', () => {
+    expect(sanitizeTemplatePhoneNumber('+966581316805')).toBe('+966581316805');
+    expect(sanitizeTemplatePhoneNumber('+966 0581316805')).toBe('+966581316805');
+    expect(sanitizeTemplatePhoneNumber('00966581316805')).toBe('+966581316805');
+    expect(sanitizeTemplatePhoneNumber('966581316805')).toBe('+966581316805');
+
+    expect(sanitizeTemplatePhoneNumber('+971501234567')).toBe('+971501234567');
+    expect(sanitizeTemplatePhoneNumber('+971 050 123 4567')).toBe('+971501234567');
+    expect(sanitizeTemplatePhoneNumber('00971501234567')).toBe('+971501234567');
+    expect(sanitizeTemplatePhoneNumber('971501234567')).toBe('+971501234567');
+  });
 });
