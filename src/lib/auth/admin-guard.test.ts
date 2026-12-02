@@ -40,6 +40,9 @@ const makeCollection = (name: string): any => ({
   }),
   orderBy: () => ({
     get: async () => ({ forEach: () => {} }),
+    limit: () => ({
+      get: async () => ({ docs: [] }),
+    }),
   }),
   add: (...args: unknown[]) => mockColAdd(...args),
 });
@@ -60,6 +63,7 @@ const { PATCH: patchAdminUsers } = await import('@/app/api/admin/users/route');
 const { POST: postAdminCoupons, DELETE: deleteAdminCoupons } = await import(
   '@/app/api/admin/coupons/route'
 );
+const { GET: getAdminApiUsage } = await import('@/app/api/admin/api-usage/route');
 
 beforeEach(() => {
   __resetRateLimitForTests();
@@ -300,5 +304,43 @@ describe('Techmine Admin Deep Security Suite', () => {
         ip: '198.51.100.8',
       })
     );
+  });
+
+  it('9. protects /api/admin/api-usage with 401/403 and returns usage breakdown for superadmin', async () => {
+    mockGetFirebaseUser.mockResolvedValueOnce(null);
+    const unauthRes = await getAdminApiUsage(
+      new Request('https://www.techmine.online/api/admin/api-usage', {
+        headers: { 'x-forwarded-for': '198.51.100.9' },
+      })
+    );
+    expect(unauthRes.status).toBe(401);
+
+    mockGetFirebaseUser.mockResolvedValueOnce({
+      uid: 'regular_uid_1',
+      email: 'attacker@gmail.com',
+    });
+    const nonAdminRes = await getAdminApiUsage(
+      new Request('https://www.techmine.online/api/admin/api-usage', {
+        headers: { 'x-forwarded-for': '198.51.100.9' },
+      })
+    );
+    expect(nonAdminRes.status).toBe(403);
+
+    mockGetFirebaseUser.mockResolvedValueOnce({
+      uid: 'admin_uid_1',
+      email: 'ansarisaifuddin732@gmail.com',
+    });
+    const okRes = await getAdminApiUsage(
+      new Request('https://www.techmine.online/api/admin/api-usage', {
+        headers: { 'x-forwarded-for': '198.51.100.9' },
+      })
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get('cache-control')).toContain('no-store');
+    const json = await okRes.json();
+    expect(json).toHaveProperty('summary');
+    expect(json).toHaveProperty('clients');
+    expect(json).toHaveProperty('recentLogs');
+    expect(json).toHaveProperty('auditLogs');
   });
 });
