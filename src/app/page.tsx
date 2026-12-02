@@ -8,6 +8,7 @@ import FeaturesGrid from "@/components/landing/FeaturesGrid";
 import HowItWorks from "@/components/landing/HowItWorks";
 import TechServices from "@/components/landing/TechServices";
 import EmbeddedSignup from "@/components/landing/EmbeddedSignup";
+import IntegrationsSection from "@/components/landing/IntegrationsSection";
 import PricingSection from "@/components/landing/PricingSection";
 import Testimonials from "@/components/landing/Testimonials";
 import FAQSection from "@/components/landing/FAQSection";
@@ -62,6 +63,7 @@ export default async function LandingPage() {
         <HowItWorks />
         <TechServices />
         <EmbeddedSignup />
+        <IntegrationsSection />
         <PricingSection />
         <Testimonials />
         <FAQSection />

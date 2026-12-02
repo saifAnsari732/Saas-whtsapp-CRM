@@ -127,6 +127,14 @@ export default function Footer() {
               </li>
               <li>
                 <Link
+                  href="/integrations"
+                  className="text-slate-400 hover:text-[#03CF65] transition-colors text-sm"
+                >
+                  Integrations
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/pricing"
                   className="text-slate-400 hover:text-[#03CF65] transition-colors text-sm"
                 >

@@ -81,6 +81,7 @@ const ROLE_CHIP: Record<
 interface NavItem {
   href: string;
   labelKey: string;
+  directLabel?: string;
   icon: typeof LayoutDashboard;
   beta?: boolean;
 }
@@ -96,6 +97,7 @@ const navItems: NavItem[] = [
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/keyword-flows", labelKey: "keywordFlows", icon: Zap },
+  { href: "/dashboard/integrations", labelKey: "integrations", directLabel: "Integrations", icon: PlugZap },
   { href: "/developer", labelKey: "developerApi", icon: Code2 },
   { href: "/billing", labelKey: "billingAndPlans", icon: CreditCard },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
@@ -316,7 +318,7 @@ export function Sidebar({ open = false, onClose }: SidebarProps) {
           {/* Main Navigation Links */}
           <ul className="flex flex-col gap-1">
             {navItems.map((item) => {
-              const label = t(item.labelKey as string);
+              const label = item.directLabel || t(item.labelKey as string);
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" && pathname.startsWith(item.href));
