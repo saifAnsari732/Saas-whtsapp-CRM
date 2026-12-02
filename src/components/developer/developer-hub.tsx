@@ -630,6 +630,44 @@ echo "Response: " . $response . "\\n";`;
     }
   }
 
+  async function handleRevokeAllActiveKeys() {
+    const active = keys.filter(
+      (k) =>
+        !k.revoked_at &&
+        (!k.expires_at || new Date(k.expires_at).getTime() > Date.now())
+    );
+    if (active.length === 0) {
+      toast.info('No active API keys to revoke');
+      return;
+    }
+    const confirmed = window.confirm(
+      `Emergency Revoke: Immediately kill all ${active.length} active API key(s)? Any external app using them will receive 401 Unauthorized instantly.`
+    );
+    if (!confirmed) return;
+
+    setRevokingId('__ALL__');
+    try {
+      const headers = await getAuthHeaders();
+      const nowIso = new Date().toISOString();
+      await Promise.all(
+        active.map((k) =>
+          fetch(`/api/account/api-keys/${k.id}`, {
+            method: 'DELETE',
+            headers,
+          })
+        )
+      );
+      setKeys((prev) =>
+        prev.map((k) => (k.revoked_at ? k : { ...k, revoked_at: nowIso }))
+      );
+      toast.success(`All ${active.length} active API keys have been revoked immediately.`);
+    } catch {
+      toast.error('Error revoking keys. Please refresh and retry.');
+    } finally {
+      setRevokingId(null);
+    }
+  }
+
   async function handleCreateWebhook() {
     if (!whUrl.trim().startsWith('https://')) {
       toast.error('Webhook URL must start with https://');
@@ -765,35 +803,29 @@ echo "Response: " . $response . "\\n";`;
 
   return (
     <div className="space-y-6 pb-12 font-poppins selection:bg-blue-100 selection:text-blue-900">
-      {/* Top Hero Banner — Modern Stripe / Resend / Supabase Developer Portal Aesthetic */}
-      <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-zinc-800 bg-gradient-to-br from-white via-blue-50/25 to-pink-50/30 dark:from-zinc-900 dark:via-zinc-900 dark:to-blue-950/20 p-6 sm:p-8 shadow-sm">
-        <div className="absolute -right-24 -top-24 h-96 w-96 rounded-full bg-gradient-to-br from-blue-600/10 via-indigo-500/10 to-pink-500/15 blur-3xl pointer-events-none" />
-        <div className="absolute -left-24 -bottom-24 h-96 w-96 rounded-full bg-gradient-to-tr from-pink-400/10 via-purple-400/5 to-blue-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
-          <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 dark:border-blue-900/50 bg-gradient-to-r from-blue-50 via-indigo-50 to-pink-50 dark:from-zinc-800 dark:to-zinc-800 px-3.5 py-1 text-xs font-bold text-blue-900 dark:text-blue-300 shadow-2xs backdrop-blur-md">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-pink-500 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-pink-600"></span>
-              </span>
-              <span>Enterprise Integration Gateway • SHA-256 + HMAC Secured</span>
+      {/* Top Hero Banner — Clean Enterprise Developer Portal */}
+      <div className="rounded-2xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-6 sm:p-7 shadow-xs">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span>Production API Gateway • SHA-256 + IP Lock + WAF Protected</span>
             </div>
-            
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-              Developer API & External App Integration
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Developer API &amp; External Integration Hub
             </h1>
-            
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-              Send WhatsApp OTPs, order confirmations, invoices, and alerts directly from your own website, ERP, Shopify, or backend code using your approved Cloud API — 100% synced with your{' '}
-              <Link href="/inbox" className="underline font-bold text-blue-700 dark:text-blue-400 hover:text-blue-800 transition-colors">
+
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              Send WhatsApp OTPs, order alerts, invoices, and automated messages from any website, ERP, Shopify, or backend server — synced live with your{' '}
+              <Link href="/inbox" className="font-semibold text-blue-800 dark:text-blue-400 hover:underline">
                 Shared CRM Inbox
               </Link>
               .
             </p>
           </div>
 
-          <div className="relative z-10 flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             {canEditSettings && (
               <Button
                 onClick={() => {
@@ -801,7 +833,7 @@ echo "Response: " . $response . "\\n";`;
                   setKeyName('');
                   setCreateKeyOpen(true);
                 }}
-                className="bg-blue-800 hover:bg-blue-900 active:bg-blue-950 text-white font-bold px-5 py-2.5 rounded-xl shadow-lg shadow-blue-900/20 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer h-10 gap-2"
+                className="bg-blue-800 hover:bg-blue-900 text-white font-semibold px-4 rounded-xl shadow-xs transition-colors cursor-pointer h-10 gap-2 text-xs sm:text-sm"
               >
                 <Plus className="h-4 w-4" />
                 Generate API Key
@@ -810,53 +842,53 @@ echo "Response: " . $response . "\\n";`;
             <Button
               variant="outline"
               onClick={() => void loadAll()}
-              className="border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-700 rounded-xl font-bold text-xs h-10 shadow-2xs gap-2"
+              className="border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-zinc-800 rounded-xl font-semibold text-xs h-10 gap-2 cursor-pointer"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-blue-700' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-blue-700' : 'text-slate-500'}`} />
               Refresh
             </Button>
           </div>
         </div>
 
         {/* Live Metrics Quick Cards */}
-        <div className="relative z-10 mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 pt-6 border-t border-slate-200/80 dark:border-zinc-800">
-          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/80 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs backdrop-blur-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/50">
-              <KeyRound className="h-5 w-5" />
+        <div className="mt-6 grid grid-cols-2 gap-3.5 sm:grid-cols-4 pt-5 border-t border-slate-100 dark:border-zinc-800/80">
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-800 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/70 dark:border-blue-900/50">
+              <KeyRound className="h-4 w-4" />
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Active API Keys</p>
-              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">{activeKeysCount} Active</p>
+              <p className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{activeKeysCount} Active</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/80 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs backdrop-blur-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-pink-50 text-pink-700 dark:bg-pink-950/50 dark:text-pink-400 border border-pink-200/80 dark:border-pink-900/50">
-              <Lock className="h-5 w-5" />
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-900/50">
+              <Lock className="h-4 w-4" />
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Key Storage</p>
-              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">SHA-256 Zero-Plaintext</p>
+              <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">SHA-256 Hashed</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/80 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs backdrop-blur-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-400 border border-indigo-200/80 dark:border-indigo-900/50">
-              <Webhook className="h-5 w-5" />
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400 border border-indigo-200/70 dark:border-indigo-900/50">
+              <Webhook className="h-4 w-4" />
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Event Webhooks</p>
-              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">{webhooks.length} Endpoints</p>
+              <p className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{webhooks.length} Endpoints</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-white/80 dark:bg-zinc-800/60 border border-slate-200/80 dark:border-zinc-700/80 shadow-2xs backdrop-blur-xs">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200/80 dark:border-sky-900/50">
-              <Activity className="h-5 w-5" />
+          <div className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-zinc-900/70 border border-slate-200/70 dark:border-zinc-800">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-slate-300 border border-slate-200/80 dark:border-zinc-700">
+              <Activity className="h-4 w-4" />
             </div>
             <div>
               <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Recent API Calls</p>
-              <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">{logs.length} Logged</p>
+              <p className="text-base font-bold text-slate-900 dark:text-white tracking-tight">{logs.length} Logged</p>
             </div>
           </div>
         </div>
@@ -864,25 +896,25 @@ echo "Response: " . $response . "\\n";`;
 
       {/* Main Tabs */}
       <Tabs defaultValue="quickstart" className="space-y-6">
-        <TabsList className="flex flex-wrap h-auto gap-2 bg-slate-100/90 dark:bg-zinc-800/80 p-1.5 rounded-2xl border border-slate-200/90 dark:border-zinc-700/80 shadow-2xs">
-          <TabsTrigger value="quickstart" className="rounded-xl gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-900 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300 data-[state=active]:shadow-sm transition-all cursor-pointer">
-            <Terminal className="h-4 w-4 text-blue-700 dark:text-blue-400" />
-            Live Playground & Code
+        <TabsList className="flex flex-wrap h-auto gap-1.5 bg-slate-100 dark:bg-zinc-900 p-1.5 rounded-xl border border-slate-200/80 dark:border-zinc-800">
+          <TabsTrigger value="quickstart" className="rounded-lg gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer">
+            <Terminal className="h-4 w-4 text-blue-800 dark:text-blue-400" />
+            Live Playground &amp; Code
           </TabsTrigger>
-          <TabsTrigger value="keys" className="rounded-xl gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-900 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300 data-[state=active]:shadow-sm transition-all cursor-pointer">
-            <KeyRound className="h-4 w-4 text-pink-600 dark:text-pink-400" />
+          <TabsTrigger value="keys" className="rounded-lg gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer">
+            <KeyRound className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             API Keys ({keys.length})
           </TabsTrigger>
-          <TabsTrigger value="webhooks" className="rounded-xl gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-900 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300 data-[state=active]:shadow-sm transition-all cursor-pointer">
+          <TabsTrigger value="webhooks" className="rounded-lg gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer">
             <Webhook className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             Outgoing Webhooks ({webhooks.length})
           </TabsTrigger>
-          <TabsTrigger value="logs" className="rounded-xl gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-900 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300 data-[state=active]:shadow-sm transition-all cursor-pointer">
+          <TabsTrigger value="logs" className="rounded-lg gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer">
             <Activity className="h-4 w-4 text-sky-600 dark:text-sky-400" />
             API Request Logs ({logs.length})
           </TabsTrigger>
-          <TabsTrigger value="reference" className="rounded-xl gap-2 px-4 py-2.5 text-xs sm:text-sm font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-900 data-[state=active]:text-blue-800 dark:data-[state=active]:text-blue-300 data-[state=active]:shadow-sm transition-all cursor-pointer">
-            <Code2 className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+          <TabsTrigger value="reference" className="rounded-lg gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 data-[state=active]:bg-white dark:data-[state=active]:bg-zinc-800 data-[state=active]:text-slate-900 dark:data-[state=active]:text-white data-[state=active]:shadow-xs transition-all cursor-pointer">
+            <Code2 className="h-4 w-4 text-slate-600 dark:text-slate-400" />
             Endpoints Reference
           </TabsTrigger>
         </TabsList>
@@ -891,8 +923,7 @@ echo "Response: " . $response . "\\n";`;
         <TabsContent value="quickstart" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left: Interactive Builder */}
-            <Card className="lg:col-span-5 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-xl shadow-slate-900/5 bg-white dark:bg-zinc-900/90 overflow-hidden">
-              <div className="h-1.5 w-full bg-gradient-to-r from-blue-700 via-indigo-600 to-pink-500" />
+            <Card className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-950 overflow-hidden">
               <CardHeader className="pb-4">
                 <CardTitle className="flex items-center gap-2.5 text-base font-bold">
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-pink-50 dark:bg-zinc-800 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/40">
@@ -1299,28 +1330,27 @@ echo "Response: " . $response . "\\n";`;
             </Card>
 
             {/* Right: Copy-Paste Code Snippets */}
-            <Card className="lg:col-span-7 rounded-3xl border border-slate-200/90 dark:border-zinc-800 shadow-xl shadow-slate-900/5 bg-white dark:bg-zinc-900/90 overflow-hidden flex flex-col">
-              <div className="h-1.5 w-full bg-gradient-to-r from-blue-700 via-indigo-600 to-pink-500" />
-              <CardHeader className="pb-3 flex flex-row items-center justify-between border-b border-slate-100 dark:border-zinc-800">
+            <Card className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-950 overflow-hidden flex flex-col">
+              <CardHeader className="pb-3.5 flex flex-row items-center justify-between border-b border-slate-100 dark:border-zinc-800">
                 <div>
-                  <CardTitle className="text-base font-bold flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 border border-blue-200/80 dark:border-blue-900/40">
+                  <CardTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 dark:bg-zinc-800 text-blue-800 dark:text-blue-400 border border-slate-200/80 dark:border-zinc-700">
                       <Code2 className="h-4 w-4" />
                     </div>
                     Ready-to-Paste External Project Code
                   </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground">
+                  <CardDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Drop this snippet into your external app, website, CRM, or backend server.
                   </CardDescription>
                 </div>
 
-                <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-zinc-800 p-1 border border-slate-200 dark:border-zinc-700">
+                <div className="flex items-center gap-1 rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800">
                   {(['nodejs', 'curl', 'python', 'php'] as const).map((lang) => (
                     <button
                       key={lang}
                       type="button"
                       onClick={() => setCodeLang(lang)}
-                      className={cn("rounded-lg px-3 py-1.5 text-xs font-bold transition-all cursor-pointer",
+                      className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer",
                         codeLang === lang
                           ? 'bg-blue-800 text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1339,12 +1369,12 @@ echo "Response: " . $response . "\\n";`;
               </CardHeader>
 
               <CardContent className="flex-1 flex flex-col gap-4 p-5">
-                <div className="relative flex-1 rounded-2xl bg-[#0B101B] p-4 text-slate-100 border border-slate-800 shadow-xl overflow-hidden">
-                  <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800/80">
+                <div className="relative flex-1 rounded-xl bg-slate-950 p-4 text-slate-100 border border-slate-800 overflow-hidden">
+                  <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
                     <div className="flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded-full bg-rose-500/80 inline-block" />
-                      <span className="h-3 w-3 rounded-full bg-amber-500/80 inline-block" />
-                      <span className="h-3 w-3 rounded-full bg-emerald-500/80 inline-block" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-700 inline-block" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-700 inline-block" />
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-700 inline-block" />
                       <span className="ml-2 text-[11px] font-mono text-slate-400">
                         {codeLang === 'nodejs' ? 'whatsapp-api.js' : codeLang === 'curl' ? 'request.sh' : codeLang === 'python' ? 'whatsapp.py' : 'whatsapp.php'}
                       </span>
@@ -1358,11 +1388,11 @@ echo "Response: " . $response . "\\n";`;
                         toast.success('Code copied to clipboard!');
                         setTimeout(() => setCopiedSnippet(false), 2000);
                       }}
-                      className="h-8 border-slate-700 bg-slate-900/90 text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
+                      className="h-8 border-slate-700 bg-slate-900 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white rounded-lg cursor-pointer gap-1.5"
                     >
                       {copiedSnippet ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-pink-400" />
+                          <Check className="h-3.5 w-3.5 text-emerald-400" />
                           <span>Copied!</span>
                         </>
                       ) : (
@@ -1373,38 +1403,38 @@ echo "Response: " . $response . "\\n";`;
                       )}
                     </Button>
                   </div>
-                  <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-blue-300 scrollbar-thin">
+                  <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-sky-300 scrollbar-thin">
                     {codeSnippet}
                   </pre>
                 </div>
 
-                {/* Architecture Highlights with White/Blue/Pink Accents */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-2xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/40 p-4 text-xs">
-                  <div className="space-y-1.5 p-1">
-                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <CheckCircle2 className="h-4 w-4 text-blue-700 dark:text-blue-400 shrink-0" />
-                      <span>1. Auto CRM Sync</span>
+                {/* Architecture Highlights */}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/50 p-4 text-xs">
+                  <div className="space-y-1 p-1">
+                    <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span>Auto CRM Sync</span>
                     </p>
-                    <p className="text-muted-foreground text-[11px] leading-relaxed">
-                      Every phone number messaged via API automatically creates a Contact & appears live in your Shared CRM Inbox.
-                    </p>
-                  </div>
-                  <div className="space-y-1.5 p-1">
-                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <ShieldCheck className="h-4 w-4 text-pink-600 dark:text-pink-400 shrink-0" />
-                      <span>2. Scoped & Isolated</span>
-                    </p>
-                    <p className="text-muted-foreground text-[11px] leading-relaxed">
-                      Keys are bound strictly to your workspace & approved WABA credentials, with rate limits & IP allowlists.
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Every phone messaged via API automatically creates a Contact &amp; syncs live in Shared Inbox.
                     </p>
                   </div>
-                  <div className="space-y-1.5 p-1">
-                    <p className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <div className="space-y-1 p-1">
+                    <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <ShieldCheck className="h-4 w-4 text-blue-700 dark:text-blue-400 shrink-0" />
+                      <span>Scoped &amp; IP Locked</span>
+                    </p>
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Keys are bound strictly to your workspace with rate limits, Edge WAF &amp; optional IP allowlists.
+                    </p>
+                  </div>
+                  <div className="space-y-1 p-1">
+                    <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                       <Zap className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                      <span>3. 2-Way Replies</span>
+                      <span>2-Way Webhooks</span>
                     </p>
-                    <p className="text-muted-foreground text-[11px] leading-relaxed">
-                      Customer replies show up in your CRM Inbox AND forward to your external server via signed Webhooks.
+                    <p className="text-slate-500 dark:text-slate-400 text-[11px] leading-relaxed">
+                      Customer replies appear in your CRM Inbox and forward to your server via HMAC webhooks.
                     </p>
                   </div>
                 </div>
@@ -1415,12 +1445,45 @@ echo "Response: " . $response . "\\n";`;
 
         {/* ================= TAB 2: API KEYS MANAGEMENT ================= */}
         <TabsContent value="keys" className="space-y-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
+          {/* Stolen / Exposed Key Protection Banner */}
+          <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900/50 bg-amber-50/60 dark:bg-amber-950/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Exposed or Stolen Key Protection
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
+                  Always lock production keys to your backend server&apos;s <strong className="text-slate-800 dark:text-slate-200">IP Allowlist</strong> and minimum required scopes. If a key is ever leaked (e.g. pushed to GitHub or frontend code), click <strong className="text-slate-800 dark:text-slate-200">Revoke</strong> or <strong className="text-slate-800 dark:text-slate-200">Emergency Revoke All</strong> to block it globally in under 1 second.
+                </p>
+              </div>
+            </div>
+            {canEditSettings && activeKeysCount > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={revokingId === '__ALL__'}
+                onClick={() => void handleRevokeAllActiveKeys()}
+                className="shrink-0 border-rose-300 dark:border-rose-800 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 font-semibold rounded-xl h-9 gap-1.5 cursor-pointer"
+              >
+                {revokingId === '__ALL__' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <AlertCircle className="h-3.5 w-3.5" />
+                )}
+                Emergency Revoke All ({activeKeysCount})
+              </Button>
+            )}
+          </div>
+
+          <Card className="rounded-2xl border border-slate-200 dark:border-zinc-800 shadow-xs bg-white dark:bg-zinc-950">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-slate-100 dark:border-zinc-800">
               <div>
-                <CardTitle className="text-base">Workspace API Keys</CardTitle>
-                <CardDescription className="text-xs">
-                  Keys authenticate external calls via <code className="text-xs">Authorization: Bearer wacrm_live_...</code> or <code className="text-xs">X-API-Key</code>. Plaintext secrets are never stored.
+                <CardTitle className="text-base font-bold text-slate-900 dark:text-white">Workspace API Keys</CardTitle>
+                <CardDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Keys authenticate external calls via <code className="text-xs font-mono bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">Authorization: Bearer wacrm_live_...</code> or <code className="text-xs font-mono bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 rounded">X-API-Key</code>. Plaintext secrets are never stored.
                 </CardDescription>
               </div>
               {canEditSettings && (
@@ -1431,7 +1494,7 @@ echo "Response: " . $response . "\\n";`;
                     setKeyName('');
                     setCreateKeyOpen(true);
                   }}
-                  className="bg-blue-800 hover:bg-blue-900 text-white font-bold rounded-xl h-9 shadow-xs gap-1.5"
+                  className="bg-blue-800 hover:bg-blue-900 text-white font-semibold rounded-xl h-9 shadow-xs gap-1.5 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   New API Key
