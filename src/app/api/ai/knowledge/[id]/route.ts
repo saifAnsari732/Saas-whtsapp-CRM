@@ -4,6 +4,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadEmbeddingsKey } from '@/lib/ai/config'
 import { ingestDocument } from '@/lib/ai/knowledge'
@@ -12,36 +13,42 @@ import { AiError } from '@/lib/ai/types'
 type Params = { params: Promise<{ id: string }> }
 
 /**
- * GET /api/ai/knowledge/[id] — full document (any member).
+ * GET /api/ai/knowledge/[id] — full document from Firebase Firestore.
  */
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
+    const { accountId } = await getCurrentAccount(request)
     const { id } = await params
-    const { data, error } = await supabase
-      .from('ai_knowledge_documents')
-      .select('id, title, content, updated_at')
-      .eq('account_id', accountId)
-      .eq('id', id)
-      .maybeSingle()
-    if (error) {
-      console.error('[ai/knowledge/[id] GET] error:', error)
-      return NextResponse.json({ error: 'Failed to load document' }, { status: 500 })
-    }
-    if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    return NextResponse.json(data)
+    const db = getAdminDb()
+    const docSnap = await db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('ai_knowledge_documents')
+      .doc(id)
+      .get()
+    if (!docSnap.exists) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    const data = docSnap.data() || {}
+    return NextResponse.json(
+      {
+        id: docSnap.id,
+        title: data.title || '',
+        content: data.content || '',
+        updated_at: data.updated_at || data.created_at || null,
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+    )
   } catch (err) {
     return toErrorResponse(err)
   }
 }
 
 /**
- * PATCH /api/ai/knowledge/[id]  (admin+) — update title/content and
- * re-index when the content changed.
+ * PATCH /api/ai/knowledge/[id]  (admin+) — update title/content in Firestore and
+ * re-index when content changed.
  */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('admin', request)
     const limit = checkRateLimit(`ai-kb:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
 
@@ -59,22 +66,22 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json({ error: 'content cannot be empty' }, { status: 400 })
     }
 
-    const update: Record<string, string> = {}
+    const db = getAdminDb()
+    const docRef = db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('ai_knowledge_documents')
+      .doc(id)
+    const existing = await docRef.get()
+    if (!existing.exists) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+    const update: Record<string, string> = {
+      updated_at: new Date().toISOString(),
+    }
     if (title !== undefined) update.title = title
     if (content !== undefined) update.content = content
 
-    const { data: updated, error } = await supabase
-      .from('ai_knowledge_documents')
-      .update(update)
-      .eq('account_id', accountId)
-      .eq('id', id)
-      .select('id')
-      .maybeSingle()
-    if (error) {
-      console.error('[ai/knowledge/[id] PATCH] error:', error)
-      return NextResponse.json({ error: 'Failed to update document' }, { status: 500 })
-    }
-    if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    await docRef.set(cleanForFirestore(update), { merge: true })
 
     if (content !== undefined) {
       const { key: embeddingsApiKey, corrupt } = await loadEmbeddingsKey(
@@ -110,21 +117,19 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 /**
- * DELETE /api/ai/knowledge/[id]  (admin+) — chunks cascade.
+ * DELETE /api/ai/knowledge/[id]  (admin+) — delete document from Firestore.
  */
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request, { params }: Params) {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { accountId } = await requireRole('admin', request)
     const { id } = await params
-    const { error } = await supabase
-      .from('ai_knowledge_documents')
+    const db = getAdminDb()
+    await db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('ai_knowledge_documents')
+      .doc(id)
       .delete()
-      .eq('account_id', accountId)
-      .eq('id', id)
-    if (error) {
-      console.error('[ai/knowledge/[id] DELETE] error:', error)
-      return NextResponse.json({ error: 'Failed to delete document' }, { status: 500 })
-    }
     return NextResponse.json({ success: true })
   } catch (err) {
     return toErrorResponse(err)

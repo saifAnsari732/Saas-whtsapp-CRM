@@ -333,7 +333,9 @@ export default function BillingPage() {
                 <Sparkles className="h-5 w-5 text-yellow-300" />
               </div>
               <div>
-                <h3 className="font-bold text-sm md:text-base">🎉 5-Day Free Trial Active! (All Features Unlocked)</h3>
+                <h3 className="font-bold text-sm md:text-base">
+                  🎉 {(subData?.daysRemaining ?? 0) > 5 ? 'Extended Free Trial Active!' : 'Free Trial Active!'} (All Features Unlocked)
+                </h3>
                 <p className="text-xs text-emerald-100">
                   You have full unlimited access to Bulk Broadcasts, WhatsApp Cloud API, QR Coexistence, Automations, AI & Shared Inbox ({subData?.daysRemaining ?? 5} days remaining).
                 </p>

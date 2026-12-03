@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Bot, Sparkles, Settings2, BarChart3, Zap, Smartphone, Cloud } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Bot, Sparkles, Settings2, BarChart3, Smartphone, Cloud } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { ChatbotStudio } from '@/components/chatbot/chatbot-studio';
 import { AiPlayground } from '@/components/agents/ai-playground';
@@ -13,10 +13,28 @@ import { Badge } from '@/components/ui/badge';
 
 type Tab = 'coex_bot' | 'cloud_bot' | 'setup' | 'playground' | 'usage';
 
+const VALID_TABS: Tab[] = ['coex_bot', 'cloud_bot', 'setup', 'playground', 'usage'];
+
 export default function AgentsPage() {
   const { accountRole } = useAuth();
   const canViewUsage = accountRole ? canEditSettings(accountRole) : false;
   const [tab, setTab] = useState<Tab>('coex_bot');
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('wacrm_agents_tab') as Tab | null;
+      if (saved && VALID_TABS.includes(saved)) {
+        setTab(saved);
+      }
+    } catch {}
+  }, []);
+
+  const handleTabChange = (next: Tab) => {
+    setTab(next);
+    try {
+      sessionStorage.setItem('wacrm_agents_tab', next);
+    } catch {}
+  };
 
   return (
     <div className="space-y-6">
@@ -46,7 +64,7 @@ export default function AgentsPage() {
 
       <Tabs
         value={tab}
-        onValueChange={(v) => setTab(v as Tab)}
+        onValueChange={(v) => handleTabChange(v as Tab)}
         className="w-full"
       >
         <TabsList className="w-full grid grid-cols-2 sm:grid-cols-5 gap-2 !h-auto group-data-horizontal/tabs:!h-auto overflow-visible p-1.5 bg-muted/70 dark:bg-muted/30 border border-border/80 rounded-2xl shadow-inner mb-6">

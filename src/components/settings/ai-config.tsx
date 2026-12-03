@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Loader2, Sparkles, CheckCircle2, Trash2, Eye, EyeOff, FileText, X, Cloud, Smartphone } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { createClient } from '@/lib/supabase/client';
 import { canEditSettings } from '@/lib/auth/roles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -93,7 +92,7 @@ export function AiConfig() {
   const fetchConfig = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/ai/config');
+      const res = await fetch('/api/ai/config', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? t('loadFailed'));
@@ -131,16 +130,27 @@ export function AiConfig() {
     // Members populate the handoff-target picker.
     void fetchAccountMembers().then(setMembers);
 
-    // Load available WhatsApp message templates
+    // Load available WhatsApp message templates from pure Firebase API
     async function loadTemplates() {
       try {
-        const supabase = createClient();
-        const { data } = await supabase
-          .from('message_templates')
-          .select('id, name, category, language')
-          .eq('status', 'APPROVED')
-          .order('name');
-        if (data) setAvailableTemplates(data);
+        const res = await fetch('/api/whatsapp/templates', { cache: 'no-store' });
+        const json = await res.json().catch(() => ({}));
+        const rawList = Array.isArray(json?.templates)
+          ? json.templates
+          : Array.isArray(json?.data)
+            ? json.data
+            : Array.isArray(json)
+              ? json
+              : [];
+        const approved = rawList
+          .filter((t: any) => String(t?.status || '').toUpperCase() === 'APPROVED')
+          .map((t: any) => ({
+            id: t.id || t.name,
+            name: t.name,
+            category: t.category,
+            language: t.language,
+          }));
+        setAvailableTemplates(approved);
       } catch (err) {
         console.error('Failed to load message templates:', err);
       }
@@ -155,6 +165,7 @@ export function AiConfig() {
     const isDefaultModel =
       model === AI_PROVIDER_DEFAULT_MODEL.openai ||
       model === AI_PROVIDER_DEFAULT_MODEL.anthropic ||
+      model === AI_PROVIDER_DEFAULT_MODEL.gemini ||
       model.trim() === '';
     if (isDefaultModel) setModel(AI_PROVIDER_DEFAULT_MODEL[next]);
   };

@@ -33,9 +33,9 @@ export function SubscriptionDetails({
   };
 
   const planDisplayName = isExpired
-    ? "5-Day Free Trial (Expired)"
+    ? "Free Trial (Expired)"
     : isTrial
-    ? "5-Day Full Access Trial"
+    ? "Full Access Free Trial"
     : plan && plan !== "none"
     ? `${plan.charAt(0).toUpperCase() + plan.slice(1)} Plan`
     : "No Active Plan";
@@ -54,7 +54,7 @@ export function SubscriptionDetails({
           <CardDescription>Manage your current subscription and limits</CardDescription>
         </div>
         <Badge variant="outline" className={cn("capitalize px-3 py-1 text-xs font-bold", getStatusColor())}>
-          {isExpired ? "Trial Expired — Locked" : isTrial ? "5-Day Free Trial" : "Active"}
+          {isExpired ? "Trial Expired — Locked" : isTrial ? "Free Trial" : "Active"}
         </Badge>
       </CardHeader>
       <CardContent className="mt-4">

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
@@ -19,6 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Terminal,
+  Trash2,
   Unlock,
   Users,
   Wallet,
@@ -36,6 +37,7 @@ import { cn } from '@/lib/utils';
 
 export default function AdminClientDetailPage() {
   const params = useParams<{ userId: string }>();
+  const router = useRouter();
   const userId = params?.userId;
   const { isSuperAdmin, loading: authLoading } = useAuth();
 
@@ -47,6 +49,9 @@ export default function AdminClientDetailPage() {
   const [customCreditAmount, setCustomCreditAmount] = useState('500');
   const [durationMonths, setDurationMonths] = useState<number>(1);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteMode, setDeleteMode] = useState<'only_client' | 'all_history'>('only_client');
+  const [deleting, setDeleting] = useState(false);
 
   const loadClientDetail = useCallback(async () => {
     if (!userId) return;
@@ -193,15 +198,31 @@ export default function AdminClientDetailPage() {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void loadClientDetail()}
-          className="rounded-xl text-xs font-semibold border-slate-200 dark:border-zinc-800 gap-1.5 cursor-pointer self-start lg:self-center"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh Client Data
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void loadClientDetail()}
+            className="rounded-xl text-xs font-semibold border-slate-200 dark:border-zinc-800 gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh Client Data
+          </Button>
+          {!client.is_admin && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => {
+                setDeleteMode('only_client');
+                setShowDeleteModal(true);
+              }}
+              className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Account
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* 5 Summary KPI Cards */}
@@ -719,6 +740,119 @@ export default function AdminClientDetailPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {showDeleteModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 shrink-0">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Delete Client Account
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Choose how to delete <strong className="text-slate-800 dark:text-slate-200">{client.full_name}</strong> ({client.email}). This action cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteMode('only_client')}
+                className={cn(
+                  'w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer',
+                  deleteMode === 'only_client'
+                    ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-blue-600'
+                    : 'border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                )}
+              >
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Only Client Account (Keep History)
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Removes user login &amp; profile, while preserving historical chats, broadcasts, invoices, and analytics in workspace.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDeleteMode('all_history')}
+                className={cn(
+                  'w-full text-left rounded-xl border p-3.5 transition-all cursor-pointer',
+                  deleteMode === 'all_history'
+                    ? 'border-rose-600 bg-rose-50/70 dark:bg-rose-950/30 ring-1 ring-rose-600'
+                    : 'border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-900'
+                )}
+              >
+                <div className="text-xs font-semibold text-rose-700 dark:text-rose-400">
+                  Delete Client + All History (Permanent Wipe)
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Permanently deletes user login, workspace, contacts, chats, broadcasts, templates, WhatsApp API config, and logs.
+                </p>
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={deleting}
+                onClick={() => setShowDeleteModal(false)}
+                className="rounded-xl text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={deleting}
+                onClick={async () => {
+                  if (!userId) return;
+                  setDeleting(true);
+                  try {
+                    const res = await fetch(
+                      `/api/admin/users/${encodeURIComponent(userId)}?mode=${deleteMode}`,
+                      { method: 'DELETE' }
+                    );
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                      toast.error(json.error || 'Failed to delete client');
+                      return;
+                    }
+                    toast.success(
+                      deleteMode === 'all_history'
+                        ? 'Client account and all history deleted'
+                        : 'Client account deleted (history preserved)'
+                    );
+                    setShowDeleteModal(false);
+                    router.push('/SAIF-ANSARI-ADMIN');
+                  } catch {
+                    toast.error('Failed to delete client');
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                className="rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    Deleting...
+                  </>
+                ) : deleteMode === 'all_history' ? (
+                  'Confirm Wipe All History'
+                ) : (
+                  'Confirm Delete Client'
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

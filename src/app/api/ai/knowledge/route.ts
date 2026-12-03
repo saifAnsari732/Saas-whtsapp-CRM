@@ -4,6 +4,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { getAdminDb, cleanForFirestore } from '@/lib/firebase/admin'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadEmbeddingsKey } from '@/lib/ai/config'
 import { ingestDocument } from '@/lib/ai/knowledge'
@@ -12,24 +13,33 @@ import { AiError } from '@/lib/ai/types'
 /**
  * GET /api/ai/knowledge
  *
- * List the account's knowledge-base documents (any member).
+ * List the account's knowledge-base documents from Firebase Firestore.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
-    const { data, error } = await supabase
-      .from('ai_knowledge_documents')
-      .select('id, title, updated_at')
-      .eq('account_id', accountId)
-      .order('updated_at', { ascending: false })
-    if (error) {
-      console.error('[ai/knowledge GET] error:', error)
-      return NextResponse.json(
-        { error: 'Failed to load knowledge base' },
-        { status: 500 },
-      )
-    }
-    return NextResponse.json({ documents: data ?? [] })
+    const { accountId } = await getCurrentAccount(request)
+    const db = getAdminDb()
+    const snap = await db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('ai_knowledge_documents')
+      .orderBy('updated_at', 'desc')
+      .get()
+      .catch(() => ({ docs: [] } as any))
+
+    const documents = snap.docs.map((d: any) => {
+      const data = d.data() || {}
+      return {
+        id: d.id,
+        title: data.title || '',
+        updated_at: data.updated_at || data.created_at || new Date().toISOString(),
+      }
+    })
+
+    return NextResponse.json(
+      { documents },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } },
+    )
   } catch (err) {
     return toErrorResponse(err)
   }
@@ -38,12 +48,11 @@ export async function GET() {
 /**
  * POST /api/ai/knowledge  (admin+)
  *
- * Create a document, then chunk + (optionally) embed it. If indexing
- * fails the document is still saved so the admin can retry via reindex.
+ * Create a knowledge-base document in Firebase Firestore, then chunk + embed it.
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId } = await requireRole('admin', request)
     const limit = checkRateLimit(`ai-kb:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
 
@@ -57,18 +66,25 @@ export async function POST(request: Request) {
       )
     }
 
-    const { data: doc, error } = await supabase
-      .from('ai_knowledge_documents')
-      .insert({ account_id: accountId, created_by: userId, title, content })
-      .select('id')
-      .single()
-    if (error || !doc) {
-      console.error('[ai/knowledge POST] insert error:', error)
-      return NextResponse.json(
-        { error: 'Failed to save document' },
-        { status: 500 },
-      )
-    }
+    const db = getAdminDb()
+    const nowIso = new Date().toISOString()
+    const docRef = db
+      .collection('accounts')
+      .doc(accountId)
+      .collection('ai_knowledge_documents')
+      .doc()
+
+    await docRef.set(
+      cleanForFirestore({
+        id: docRef.id,
+        account_id: accountId,
+        created_by: userId,
+        title,
+        content,
+        created_at: nowIso,
+        updated_at: nowIso,
+      }),
+    )
 
     const { key: embeddingsApiKey, corrupt } = await loadEmbeddingsKey(
       supabase,
@@ -79,7 +95,7 @@ export async function POST(request: Request) {
         supabase,
         accountId,
         { embeddingsApiKey },
-        doc.id,
+        docRef.id,
         content,
       )
     } catch (err) {
@@ -88,7 +104,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           success: true,
-          id: doc.id,
+          id: docRef.id,
           warning: `Saved, but semantic indexing failed (${message}). Lexical search still works; use Reindex to retry.`,
         },
         { status: 200 },
@@ -98,12 +114,12 @@ export async function POST(request: Request) {
     if (corrupt) {
       return NextResponse.json({
         success: true,
-        id: doc.id,
+        id: docRef.id,
         warning:
           'Saved with keyword search only — your embeddings key could not be decrypted (check ENCRYPTION_KEY, then re-enter the key).',
       })
     }
-    return NextResponse.json({ success: true, id: doc.id })
+    return NextResponse.json({ success: true, id: docRef.id })
   } catch (err) {
     return toErrorResponse(err)
   }

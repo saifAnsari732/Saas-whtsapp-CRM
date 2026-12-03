@@ -1,8 +1,11 @@
 import {
   requirePlatformAdmin,
   isPlatformAdmin,
+  isRootAdminEmail,
+  logAdminAction,
   adminJson,
 } from '@/lib/auth/admin-guard';
+import { getAdminAuth } from '@/lib/firebase/admin';
 import { isValidFirestoreDocId } from '@/lib/security/sanitize';
 import {
   evaluateSubscriptionLifecycle,
@@ -299,6 +302,104 @@ export async function GET(
     });
   } catch (error) {
     console.error('[Admin Client Detail GET] Error:', error);
+    return adminJson({ error: 'Internal Server Error' }, 500);
+  }
+}
+
+async function deleteCollectionMatches(
+  db: FirebaseFirestore.Firestore,
+  collectionName: string,
+  accountId: string
+) {
+  const docIds = new Set<string>();
+  const [camelSnap, snakeSnap] = await Promise.all([
+    db.collection(collectionName).where('accountId', '==', accountId).get().catch(() => null),
+    db.collection(collectionName).where('account_id', '==', accountId).get().catch(() => null),
+  ]);
+  for (const d of camelSnap?.docs || []) docIds.add(d.id);
+  for (const d of snakeSnap?.docs || []) docIds.add(d.id);
+  const allIds = Array.from(docIds);
+  for (let i = 0; i < allIds.length; i += 400) {
+    const batch = db.batch();
+    for (const docId of allIds.slice(i, i + 400)) {
+      batch.delete(db.collection(collectionName).doc(docId));
+    }
+    await batch.commit().catch(() => {});
+  }
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ userId: string }> }
+) {
+  try {
+    const auth = await requirePlatformAdmin(request);
+    if (!auth.ok) return auth.response;
+    const { db } = auth;
+
+    const { userId } = await params;
+    if (!isValidFirestoreDocId(userId)) {
+      return adminJson({ error: 'Invalid user ID' }, 400);
+    }
+
+    const url = new URL(request.url);
+    const body = await request.json().catch(() => ({}));
+    const rawMode = (url.searchParams.get('mode') || body?.mode || 'only_client').toLowerCase();
+    const mode: 'only_client' | 'all_history' =
+      rawMode === 'all_history' ? 'all_history' : 'only_client';
+
+    const userDoc = await db.collection('users').doc(userId).get();
+    if (!userDoc.exists) {
+      return adminJson({ error: 'Client not found' }, 404);
+    }
+
+    const userData = userDoc.data() || {};
+    const targetEmail = String(userData.email || '').trim().toLowerCase();
+    const accountId = (userData.accountId || userData.account_id || '') as string;
+
+    if (userId === auth.admin.uid || isRootAdminEmail(targetEmail)) {
+      return adminJson({ error: 'Forbidden: Cannot delete SuperAdmin account' }, 403);
+    }
+
+    // Step A: Delete client user record + Firebase Auth login
+    await db.collection('users').doc(userId).delete().catch(() => {});
+    try {
+      await getAdminAuth().deleteUser(userId);
+    } catch {
+      // User may already be absent in Firebase Auth
+    }
+
+    // Step B: Full history wipe if mode === 'all_history'
+    if (mode === 'all_history' && accountId && isValidFirestoreDocId(accountId)) {
+      await db.recursiveDelete(db.collection('accounts').doc(accountId)).catch(() => {});
+      await Promise.all([
+        db.collection('whatsapp_configs').doc(accountId).delete().catch(() => {}),
+        db.collection('whatsapp_configs').doc(userId).delete().catch(() => {}),
+        db.collection('business_kyc_submissions').doc(accountId).delete().catch(() => {}),
+        deleteCollectionMatches(db, 'orders', accountId),
+        deleteCollectionMatches(db, 'api_usage_logs', accountId),
+        deleteCollectionMatches(db, 'api_keys', accountId),
+        deleteCollectionMatches(db, 'webhooks', accountId),
+      ]);
+    }
+
+    logAdminAction(db, {
+      admin_uid: auth.admin.uid,
+      admin_email: auth.admin.email,
+      action: mode === 'all_history' ? 'users.delete_all_history' : 'users.delete_only_client',
+      target_id: userId,
+      details: { mode, email: targetEmail, accountId: accountId || null },
+      ip: auth.admin.ip,
+    });
+
+    return adminJson({
+      success: true,
+      mode,
+      deleted_user_id: userId,
+      deleted_account_id: mode === 'all_history' ? accountId || null : null,
+    });
+  } catch (error) {
+    console.error('[Admin Client Detail DELETE] Error:', error);
     return adminJson({ error: 'Internal Server Error' }, 500);
   }
 }

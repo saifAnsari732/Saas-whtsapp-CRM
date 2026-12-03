@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@/lib/supabase'
+import { getAdminDb } from '@/lib/firebase/admin'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import type { AiConfig } from './types'
 
@@ -30,22 +31,45 @@ const CONFIG_COLUMNS =
  * Works with any client: pass the RLS-scoped SSR client from a
  * dashboard route, or the service-role admin client from the webhook.
  */
+async function readFirestoreAiConfig(accountId: string): Promise<AiConfigRow | null> {
+  if (process.env.NODE_ENV === 'test') return null
+  try {
+    const fDb = getAdminDb()
+    const nested = await fDb.doc(`accounts/${accountId}/ai_config/config`).get()
+    if (nested.exists) return (nested.data() as AiConfigRow) ?? null
+    const top = await fDb.collection('ai_configs').doc(accountId).get()
+    if (top.exists) return (top.data() as AiConfigRow) ?? null
+  } catch (err) {
+    console.warn('[ai config] Firestore read fallback warning:', err)
+  }
+  return null
+}
+
 export async function loadAiConfig(
   db: SupabaseClient,
   accountId: string,
   opts: { requireActive?: boolean } = {},
 ): Promise<AiConfig | null> {
   const { requireActive = true } = opts
-  const { data, error } = await db
+  const { data: sbData, error } = await db
     .from('ai_configs')
     .select('*')
     .eq('account_id', accountId)
     .maybeSingle()
 
   if (error) throw error
+  const data = sbData || (await readFirestoreAiConfig(accountId))
   if (!data) return null
 
   const row = data as AiConfigRow
+  const resolvedProvider: 'openai' | 'anthropic' | 'gemini' =
+    row.provider === 'openai' && typeof row.model === 'string' && row.model.startsWith('gemini|')
+      ? 'gemini'
+      : row.provider
+  const resolvedModel =
+    row.provider === 'openai' && typeof row.model === 'string' && row.model.startsWith('gemini|')
+      ? row.model.replace('gemini|', '')
+      : row.model
   // The Playground passes requireActive:false so an admin can test the
   // agent before flipping the master switch on.
   if (requireActive && !row.is_active) return null
@@ -87,8 +111,8 @@ export async function loadAiConfig(
   }
 
   return {
-    provider: row.provider,
-    model: row.model,
+    provider: resolvedProvider,
+    model: resolvedModel,
     apiKey: decrypt(row.api_key),
     systemPrompt: row.system_prompt ? row.system_prompt.replace(/<!-- AI_TEMPLATE_SCOPE:.*? -->/g, '').trim() : null,
     isActive: row.is_active,
@@ -116,12 +140,14 @@ export async function loadEmbeddingsKey(
   db: SupabaseClient,
   accountId: string,
 ): Promise<{ key: string | null; corrupt: boolean }> {
-  const { data, error } = await db
+  const { data: sbData, error } = await db
     .from('ai_configs')
     .select('embeddings_api_key')
     .eq('account_id', accountId)
     .maybeSingle()
-  if (error || !data?.embeddings_api_key) return { key: null, corrupt: false }
+  if (error) return { key: null, corrupt: false }
+  const data = sbData || (await readFirestoreAiConfig(accountId))
+  if (!data?.embeddings_api_key) return { key: null, corrupt: false }
   try {
     return { key: decrypt(data.embeddings_api_key), corrupt: false }
   } catch {

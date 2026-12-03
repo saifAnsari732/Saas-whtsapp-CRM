@@ -69,6 +69,14 @@ export function TrialBanner() {
     return null;
   }
 
+  // Only show the top countdown bar when expired or <= 29 days remain
+  if (status !== 'expired') {
+    const remainingDays = timeLeft ? timeLeft.days : daysRemaining;
+    if (typeof remainingDays === 'number' && remainingDays > 29) {
+      return null;
+    }
+  }
+
   // Active Paid Plan Countdown Banner
   if (status === 'active' && subscriptionExpiresAt) {
     const planLabel = (plan || 'paid').toUpperCase();
@@ -190,8 +198,8 @@ export function TrialBanner() {
         </div>
         
         <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-4">
-          <span className="text-[11px] font-extrabold uppercase tracking-wider bg-black/25 px-2.5 py-0.5 rounded text-white border border-white/10 shadow-xs">
-            5-Day Free Trial
+          <span className="text-[11px] font-semibold uppercase tracking-wider bg-black/25 px-2.5 py-0.5 rounded text-white border border-white/10 shadow-xs">
+            {timeLeft && timeLeft.days > 5 ? 'Extended Free Trial' : 'Free Trial'}
           </span>
           
           <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
